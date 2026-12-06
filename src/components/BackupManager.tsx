@@ -136,25 +136,25 @@ export default function BackupManager({
     }
     const targetDatabaseUrl = restoreDatabaseUrl.trim();
     if (!targetDatabaseUrl) {
-      toast.error("Saisissez l’URL PostgreSQL de la base neuve à restaurer.");
+      toast.error("Saisissez l’URL PostgreSQL de la base cible.");
       return;
     }
     const confirmed = await confirm({
-      title: "Restaurer dans une nouvelle base ?",
-      message: `L’archive ${item.filename} sera restaurée dans la base PostgreSQL indiquée. Elle doit être neuve, vide et distincte de la production. La restauration n’écrase aucune table existante.`,
+      title: "Fusionner cette sauvegarde ?",
+      message: `L’archive ${item.filename} sera fusionnée dans la base PostgreSQL indiquée, distincte de la production. Les données déjà présentes gardent la priorité pour une même clé primaire. Si un autre conflit empêche une fusion sûre, l’opération est annulée sans modifier la cible.`,
       confirmLabel: "Restaurer",
       destructive: true,
     });
     if (!confirmed) return;
     await run(async () => {
-      let result: { tableCount: number; assetsFileCount: number; restoredAssetsDirectory: string | null };
+      let result: { tableCount: number; assetsFileCount: number; restoredAssetsDirectory: string | null; merged: boolean };
       try {
-        result = await api<{ tableCount: number; assetsFileCount: number; restoredAssetsDirectory: string | null }>(
+        result = await api<{ tableCount: number; assetsFileCount: number; restoredAssetsDirectory: string | null; merged: boolean }>(
           `/admin/backups/${item.backupUuid}/restore`,
           {
             method: "POST",
             body: JSON.stringify({
-              confirmation: "RESTAURER_DANS_LA_NOUVELLE_BASE",
+              confirmation: "RESTAURER_DANS_BASE_SANS_DONNEES",
               targetDatabaseUrl,
             }),
           },
@@ -164,7 +164,7 @@ export default function BackupManager({
       }
       await load();
       toast.success(
-        `Restauration terminée : ${result.tableCount} tables et ${result.assetsFileCount} médias.` +
+        `${result.merged ? "Fusion terminée" : "Restauration terminée"} : ${result.tableCount} tables et ${result.assetsFileCount} médias.` +
         (result.restoredAssetsDirectory ? ` Dossier média : ${result.restoredAssetsDirectory}` : ""),
       );
     });
@@ -270,7 +270,7 @@ export default function BackupManager({
 
           <div className={`${cardClass} space-y-2`}>
             <label htmlFor="backup-restore-database-url" className="block text-sm font-semibold">
-              URL PostgreSQL de la nouvelle base
+              URL PostgreSQL de la base à fusionner
             </label>
             <input
               id="backup-restore-database-url"
@@ -285,7 +285,7 @@ export default function BackupManager({
               aria-describedby="backup-restore-url-help"
             />
             <p id="backup-restore-url-help" className="text-xs text-[#72766e] dark:text-[#aab3a8]">
-              Utilisée uniquement pour cette restauration et non enregistrée. La base doit être vide et différente de la production.
+              Utilisée uniquement pour cette restauration et non enregistrée. La cible doit être distincte de la production et avoir un schéma compatible.
             </p>
           </div>
 
