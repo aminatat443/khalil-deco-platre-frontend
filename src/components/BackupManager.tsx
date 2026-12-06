@@ -8,6 +8,7 @@ import {
   HardDrive,
   Loader2,
   RefreshCw,
+  Send,
   ShieldCheck,
   ShieldQuestion,
 } from "lucide-react";
@@ -87,6 +88,7 @@ export default function BackupManager({
   const [items, setItems] = useState<BackupItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [restoreDatabaseUrl, setRestoreDatabaseUrl] = useState("");
+  const [testEmail, setTestEmail] = useState("aminatat1443@gmail.com");
   const confirm = useConfirm();
 
   const load = useCallback(async () => {
@@ -267,6 +269,43 @@ export default function BackupManager({
               </div>
             ))}
           </div>
+
+          <form
+            className={`${cardClass} flex flex-wrap items-end gap-3`}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(
+                () => api("/admin/backups/test-email", {
+                  method: "POST",
+                  body: JSON.stringify({ email: testEmail.trim() }),
+                }),
+                `E-mail de test envoyé à ${testEmail.trim()}.`,
+              );
+            }}
+          >
+            <label htmlFor="backup-test-email" className="min-w-[16rem] flex-1 text-sm font-semibold">
+              Envoyer un e-mail de test
+              <input
+                id="backup-test-email"
+                type="email"
+                required
+                maxLength={254}
+                autoComplete="email"
+                value={testEmail}
+                onChange={(event) => setTestEmail(event.target.value)}
+                disabled={busy}
+                className="mt-2 w-full border border-[#dedbd3] bg-white px-3 py-2 text-sm font-normal text-[#29352f] outline-none focus:border-[#a97850] disabled:opacity-60 dark:border-[#333d34] dark:bg-[#151b16] dark:text-[#e9ece6]"
+                aria-describedby="backup-test-email-help"
+              />
+            </label>
+            <button type="submit" disabled={busy} className={quietButtonClass}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Envoyer le test
+            </button>
+            <p id="backup-test-email-help" className="w-full text-xs text-[#72766e] dark:text-[#aab3a8]">
+              Envoie immédiatement un message via Brevo à l’adresse saisie, sans attendre la date d’expiration.
+            </p>
+          </form>
 
           <div className={`${cardClass} space-y-2`}>
             <label htmlFor="backup-restore-database-url" className="block text-sm font-semibold">
