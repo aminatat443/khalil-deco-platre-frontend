@@ -141,7 +141,7 @@ export default function BackupManager({
     }
     const confirmed = await confirm({
       title: "Fusionner cette sauvegarde ?",
-      message: `L’archive ${item.filename} sera fusionnée dans la base PostgreSQL indiquée, distincte de la production. Les données déjà présentes gardent la priorité pour une même clé primaire. Si un autre conflit empêche une fusion sûre, l’opération est annulée sans modifier la cible.`,
+      message: `L’archive ${item.filename} sera fusionnée dans la base PostgreSQL indiquée, distincte de la production. Les données déjà présentes gardent la priorité pour une même clé primaire. L’historique technique des sauvegardes est repris depuis l’archive. Si un autre conflit empêche une fusion sûre, l’opération est annulée sans modifier la cible.`,
       confirmLabel: "Restaurer",
       destructive: true,
     });
