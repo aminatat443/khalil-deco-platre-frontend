@@ -55,6 +55,7 @@ import {
   X,
 } from "lucide-react";
 import { api, apiUrl, ApiError, formatCurrency } from "@/lib/api";
+import { companyDocumentDetails } from "@/lib/company";
 import { buildDocumentFile, documentShareCaption, shareFileWithSheet } from "@/lib/share";
 import { whatsappConversationUrl, whatsappRecipient } from "@/lib/phone";
 import NumericInput from "@/components/NumericInput";
@@ -173,7 +174,7 @@ type Invoice = {
   project?: { totalArea: number; location: string; description: string; rooms: Array<{ name: string; area: number }> };
   items?: Array<{ key?: string; label: string; unit: string; quantity: number; unitPrice: number; amount: number }>;
   totals: { subtotal?: number; discount?: number; total: number };
-  company?: { name: string; address: string; phone: string; email: string; whatsapp?: string; rccm?: string; ninea?: string; signature?: string; stamp?: string; manager?: string; managerRole?: string };
+  company?: { name: string; legalName?: string; description?: string; sector?: string; slogan?: string; address: string; city?: string; country?: string; phone: string; secondaryPhone?: string; email: string; website?: string; whatsapp?: string; rccm?: string; ninea?: string; otherId?: string; showLegalName?: boolean; showDescription?: boolean; showSector?: boolean; showSlogan?: boolean; showAddress?: boolean; showPhone?: boolean; showSecondaryPhone?: boolean; showEmail?: boolean; showWebsite?: boolean; showRccm?: boolean; showNinea?: boolean; showOtherId?: boolean; signature?: string; stamp?: string; manager?: string; managerRole?: string; showManager?: boolean };
   payments?: Array<{ amount: number; method: string; reference?: string | null; paid_at: string; invoice_number?: string }>;
   history?: Array<{ action: string; created_at: string }>;
   paid: number;
@@ -3299,7 +3300,7 @@ function Invoices({
             {invoiceDetailError && <p role="alert" className="mx-5 mt-3 border border-red-200 dark:border-[#4a332f] bg-red-50 dark:bg-[#2b1f1d] p-3 text-sm text-red-800 dark:text-[#eaa79b]">{invoiceDetailError}</p>}
             <div className="grid gap-5 px-5 py-5 sm:grid-cols-2 sm:px-7">
               <section className="border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">CLIENT</h3><p className="mt-2 text-sm font-semibold">{selectedInvoice.customer.name}</p><p className="mt-1 text-xs text-[#687068] dark:text-[#b3bcb2]">{selectedInvoice.customer.phone}</p>{selectedInvoice.customer.email && <p className="mt-1 text-xs text-[#687068] dark:text-[#b3bcb2]">{selectedInvoice.customer.email}</p>}<p className="mt-1 text-xs text-[#687068] dark:text-[#b3bcb2]">{selectedInvoice.customer.address}</p></section>
-              <section className="border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">ENTREPRISE</h3><p className="mt-2 text-sm font-semibold">{selectedInvoice.company?.name || "Khalil Déco Plâtre"}</p><p className="mt-1 whitespace-pre-line text-xs leading-5 text-[#687068] dark:text-[#b3bcb2]">{["Fait à Dakar", selectedInvoice.company?.phone, selectedInvoice.company?.email, selectedInvoice.company?.rccm && `RCCM : ${selectedInvoice.company.rccm}`, selectedInvoice.company?.ninea && `NINEA : ${selectedInvoice.company.ninea}`].filter(Boolean).join("\n")}</p></section>
+              <section className="border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">ENTREPRISE</h3><p className="mt-2 text-sm font-semibold">{selectedInvoice.company?.name || "Khalil Déco Plâtre"}</p><p className="mt-1 whitespace-pre-line text-xs leading-5 text-[#687068] dark:text-[#b3bcb2]">{companyDocumentDetails(selectedInvoice.company || {}).join("\n")}</p></section>
             </div>
             <section className="mx-5 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] sm:mx-7"><div className="border-b border-[#efede7] dark:border-[#262e27] px-4 py-3"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">PRESTATIONS</h3></div><div className="divide-y divide-[#efede7] dark:divide-[#262e27]">{(selectedInvoice.items || []).map((item, index) => <div key={item.key || `${item.label}-${index}`} className="flex flex-wrap justify-between gap-3 px-4 py-3 text-xs"><span>{item.label} · {item.quantity} {item.unit} × {formatCurrency(item.unitPrice)}</span><span className="font-semibold">{formatCurrency(item.amount)}</span></div>)}</div><div className="space-y-1 border-t border-[#efede7] dark:border-[#262e27] px-4 py-3 text-xs"><div className="flex justify-between"><span>Sous-total</span><span>{formatCurrency(selectedInvoice.totals.subtotal || selectedInvoice.totals.total)}</span></div>{Boolean(selectedInvoice.totals.discount) && <div className="flex justify-between"><span>Remise</span><span>- {formatCurrency(selectedInvoice.totals.discount || 0)}</span></div>}<div className="flex justify-between text-sm font-semibold"><span>Total</span><span>{formatCurrency(selectedInvoice.totals.total)}</span></div><div className="flex justify-between"><span>Payé</span><span>{formatCurrency(selectedInvoice.paid)}</span></div><div className="flex justify-between font-semibold"><span>Reste à payer</span><span>{formatCurrency(selectedInvoice.remaining)}</span></div></div></section>
             {selectedInvoice.payments?.length ? <section className="mx-5 mt-5 sm:mx-7"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">PAIEMENTS</h3><div className="mt-2 divide-y divide-[#e8e5de] dark:divide-[#2b342c]">{selectedInvoice.payments.map((payment, index) => <p key={`${payment.paid_at}-${index}`} className="py-2 text-xs">{new Date(payment.paid_at).toLocaleDateString("fr-FR")} · {payment.method}{payment.invoice_number ? ` · Facture ${payment.invoice_number}` : ""}{payment.reference ? ` · ${payment.reference}` : ""} · {formatCurrency(payment.amount)}</p>)}</div></section> : null}
@@ -3423,6 +3424,21 @@ function SettingsForm({
     "bic",
     "cashNote",
     "checkNote",
+  ];
+  const companyDisplayFields = [
+    { key: "showLegalName", label: "Raison sociale" },
+    { key: "showDescription", label: "Description" },
+    { key: "showSector", label: "Secteur d’activité" },
+    { key: "showSlogan", label: "Slogan" },
+    { key: "showAddress", label: "Adresse, ville et pays" },
+    { key: "showPhone", label: "Téléphone" },
+    { key: "showSecondaryPhone", label: "Téléphone secondaire" },
+    { key: "showEmail", label: "E-mail" },
+    { key: "showWebsite", label: "Site web" },
+    { key: "showRccm", label: "RCCM" },
+    { key: "showNinea", label: "NINEA" },
+    { key: "showOtherId", label: "Autre identifiant" },
+    { key: "showManager", label: "Responsable et fonction" },
   ];
   const labels: Record<string, string> = {
     name: "Nom commercial",
@@ -3577,6 +3593,33 @@ function SettingsForm({
             ))}
           </div>
         </section>
+        {kind === "company" && (
+          <section className="border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-5 sm:p-7">
+            <div className="mb-5 border-b border-[#efede7] dark:border-[#262e27] pb-4">
+              <h3 className="text-sm font-semibold">Informations affichées sur les documents</h3>
+              <p className="mt-1 text-xs text-[#85877f] dark:text-[#96a094]">
+                Choisissez les coordonnées à inclure sur les devis et les factures. WhatsApp n’est pas affiché, car le téléphone est déjà indiqué.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {companyDisplayFields.map(({ key, label }) => (
+                <label
+                  key={key}
+                  className="flex cursor-pointer items-center gap-3 border border-[#efede7] dark:border-[#262e27] px-4 py-3 text-sm hover:bg-[#f7f6f2] hover:dark:bg-[#1e261f]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={values[key] !== false}
+                    onChange={(event) =>
+                      setValues((current) => ({ ...current, [key]: event.target.checked }))
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </section>
+        )}
         {kind === "documents" && (
           <section className="border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-5 sm:p-7">
             <div className="mb-5 border-b border-[#efede7] dark:border-[#262e27] pb-4">

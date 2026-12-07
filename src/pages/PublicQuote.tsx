@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, Check, Download, LoaderCircle, MessageSquareText } from "lucide-react";
 import { useParams } from "react-router-dom";
-import { SiWhatsapp } from "react-icons/si";
 import { api, formatCurrency } from "@/lib/api";
-import { normalizeWhatsapp, whatsappSiteMessageUrl } from "@/lib/phone";
+import { companyDocumentDetails } from "@/lib/company";
 
 type PublicQuoteData = {
   quote: {
@@ -14,7 +13,7 @@ type PublicQuoteData = {
     project: { totalArea: number; location: string; description: string; rooms: Array<{ name: string; area: number }> };
     items: Array<{ key: string; kind?: string; floorName?: string; apartmentName?: string; sectionName?: string; roomName?: string; parentRoomName?: string; ceilingTypeName?: string; label: string; unit: string; quantity: number; unitPrice: number; amount: number }>;
     totals: { subtotal: number; discount: number; total: number };
-    company: { name: string; legalName?: string; description?: string; phone: string; secondaryPhone?: string; whatsapp?: string; email: string; address: string; website?: string; rccm?: string; ninea?: string; otherId?: string };
+    company: { name: string; legalName?: string; description?: string; sector?: string; slogan?: string; phone: string; secondaryPhone?: string; email: string; address: string; city?: string; country?: string; website?: string; rccm?: string; ninea?: string; otherId?: string; showLegalName?: boolean; showDescription?: boolean; showSector?: boolean; showSlogan?: boolean; showAddress?: boolean; showPhone?: boolean; showSecondaryPhone?: boolean; showEmail?: boolean; showWebsite?: boolean; showRccm?: boolean; showNinea?: boolean; showOtherId?: boolean };
     documentSettings: { quoteValidityDays: number; paymentTerms: string; generalTerms: string; legalText: string };
   };
   expiresAt: string;
@@ -90,12 +89,7 @@ export default function PublicQuote() {
 
   const { quote, expiresAt } = data;
   const canRespond = quote.status === "Devis envoyé";
-  const companyWhatsappDial = normalizeWhatsapp(quote.company.phone, quote.company.phone)?.dial ?? null;
-  const whatsappUrl = whatsappSiteMessageUrl(
-    companyWhatsappDial,
-    `Bonjour, j’ai une question au sujet du devis ${quote.number}.`,
-    typeof window === "undefined" ? "" : window.location.origin,
-  );
+  const companyDetails = companyDocumentDetails(quote.company);
 
   return <main className="public-document min-h-screen bg-[#f7f8f6] px-4 py-7 pb-20 text-[#202923] sm:px-8 sm:py-12">
     <div className="mx-auto max-w-4xl">
@@ -106,7 +100,7 @@ export default function PublicQuote() {
       </header>
 
       <section className="mt-6 grid gap-6 border-b border-[#e4e1d9] pb-6 sm:grid-cols-2">
-        <div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">CLIENT</h2><p className="mt-2 font-semibold">{quote.customer.name}</p><p className="mt-1 text-sm text-[#687068]">{quote.customer.phone}{quote.customer.whatsapp ? ` · WhatsApp ${quote.customer.whatsapp}` : ""}</p>{quote.customer.email && <p className="mt-1 text-sm text-[#687068]">{quote.customer.email}</p>}<p className="mt-1 text-sm text-[#687068]">{quote.customer.address}</p></div>
+        <div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">CLIENT</h2><p className="mt-2 font-semibold">{quote.customer.name}</p><p className="mt-1 text-sm text-[#687068]">{quote.customer.phone}</p>{quote.customer.email && <p className="mt-1 text-sm text-[#687068]">{quote.customer.email}</p>}<p className="mt-1 text-sm text-[#687068]">{quote.customer.address}</p></div>
         <div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">CHANTIER</h2><p className="mt-2 font-semibold">{quote.project.location}</p><p className="mt-1 text-sm text-[#687068]">{quote.project.totalArea} m² · {quote.project.rooms.map((room) => room.name).join(", ")}</p><p className="mt-2 text-sm leading-6 text-[#687068]">{quote.project.description}</p></div>
       </section>
 
@@ -134,25 +128,12 @@ export default function PublicQuote() {
 
       <section className="ml-auto mt-5 max-w-sm space-y-2 text-sm"><div className="flex justify-between gap-4 text-[#687068]"><span>Sous-total</span><span>{formatCurrency(quote.totals.subtotal)}</span></div>{quote.totals.discount > 0 && <div className="flex justify-between gap-4 text-[#687068]"><span>Remise</span><span>- {formatCurrency(quote.totals.discount)}</span></div>}<div className="flex justify-between gap-4 border-t border-[#dcd9d1] pt-3 text-base font-semibold"><span>Total estimatif</span><span className="text-[#815d3e]">{formatCurrency(quote.totals.total)}</span></div></section>
 
-      <section className="mt-7 grid gap-6 border-t border-[#e4e1d9] pt-6 sm:grid-cols-2"><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">ÉMIS PAR</h2><p className="mt-2 font-semibold">{quote.company.name}</p><p className="mt-1 whitespace-pre-line text-sm text-[#687068]">{[
-        quote.company.legalName && `Raison sociale : ${quote.company.legalName}`,
-        quote.company.description && `Description : ${quote.company.description}`,
-        quote.company.address,
-        quote.company.phone,
-        quote.company.secondaryPhone && `Téléphone secondaire : ${quote.company.secondaryPhone}`,
-        quote.company.whatsapp && `WhatsApp : ${quote.company.whatsapp}`,
-        quote.company.email,
-        quote.company.website,
-        quote.company.rccm && `RCCM : ${quote.company.rccm}`,
-        quote.company.ninea && `NINEA : ${quote.company.ninea}`,
-        quote.company.otherId && `Autre identifiant : ${quote.company.otherId}`,
-      ].filter(Boolean).join("\n")}</p></div><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">CONDITIONS</h2><p className="mt-2 text-sm leading-6 text-[#687068]">Validité : {quote.documentSettings.quoteValidityDays} jours{quote.documentSettings.paymentTerms ? `\n${quote.documentSettings.paymentTerms}` : ""}</p>{quote.documentSettings.generalTerms && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-[#687068]">{quote.documentSettings.generalTerms}</p>}{quote.documentSettings.legalText && <p className="mt-2 whitespace-pre-line text-xs leading-5 text-[#85877f]">{quote.documentSettings.legalText}</p>}</div></section>
+      <section className="mt-7 grid gap-6 border-t border-[#e4e1d9] pt-6 sm:grid-cols-2"><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">ÉMIS PAR</h2><p className="mt-2 font-semibold">{quote.company.name}</p><p className="mt-1 whitespace-pre-line text-sm text-[#687068]">{companyDetails.join("\n")}</p></div><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">CONDITIONS</h2><p className="mt-2 text-sm leading-6 text-[#687068]">Validité : {quote.documentSettings.quoteValidityDays} jours{quote.documentSettings.paymentTerms ? `\n${quote.documentSettings.paymentTerms}` : ""}</p>{quote.documentSettings.generalTerms && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-[#687068]">{quote.documentSettings.generalTerms}</p>}{quote.documentSettings.legalText && <p className="mt-2 whitespace-pre-line text-xs leading-5 text-[#85877f]">{quote.documentSettings.legalText}</p>}</div></section>
 
       {error && <p role="alert" className="mt-6 border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}{notice && <p role="status" className="mt-6 border border-green-200 bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
       <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <button type="button" onClick={downloadPdf} className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#d7d4cc] bg-white px-4 py-3 text-sm font-semibold hover:bg-[#faf9f6]"><Download size={16} />Télécharger le PDF</button>
         {canRespond && <button type="button" onClick={accept} disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 bg-[#293b32] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />}Accepter le devis</button>}
-        {whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#cbd8cd] px-4 py-3 text-sm font-semibold text-[#294b35] hover:bg-[#f0f5f0]"><SiWhatsapp size={17} />Écrire sur WhatsApp</a>}
       </div>
       {canRespond && <form onSubmit={requestChange} className="mt-7 border-t border-[#e4e1d9] pt-6"><label className="block text-sm font-semibold">Demander une modification<textarea className="mt-2 min-h-24 w-full border border-[#dedbd3] bg-white p-3 text-sm outline-none focus:border-[#a97850]" minLength={5} maxLength={2000} required value={changeMessage} onChange={(event) => setChangeMessage(event.target.value)} placeholder="Indiquez les ajustements souhaités" /></label><button type="submit" disabled={busy} className="mt-3 inline-flex min-h-11 items-center gap-2 border border-[#d7d4cc] px-4 py-2.5 text-sm font-semibold disabled:opacity-50"><MessageSquareText size={16} />Envoyer la demande</button></form>}
       <p className="mt-8 text-xs text-[#85877f]">Lien confidentiel valable jusqu’au {new Date(expiresAt).toLocaleDateString("fr-FR")}. Ne le partagez qu’avec le destinataire du devis.</p>
