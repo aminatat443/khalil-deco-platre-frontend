@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { MessageSquareQuote, Star } from "lucide-react";
+import { ChevronDown, MessageSquareQuote, Star } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -124,8 +124,9 @@ const TestimonialsSection = () => {
           </div>}
         </div> : <p className="mt-10 border-y border-border py-8 text-sm text-muted-foreground">Aucun avis publié pour le moment.</p>}
         {hasMoreReviews && <div className="mt-8 flex justify-center">
-          <button type="button" onClick={loadMoreReviews} disabled={loadingMoreReviews} className="inline-flex min-h-11 items-center justify-center border border-[#294b35] px-6 text-sm font-semibold text-[#294b35] transition-colors hover:bg-[#f4f7f4] disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none">
+          <button type="button" onClick={loadMoreReviews} disabled={loadingMoreReviews} aria-live="polite" className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#294b35] px-6 text-sm font-semibold text-[#294b35] transition-colors hover:bg-[#f4f7f4] disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none">
             {loadingMoreReviews ? "Chargement…" : "Voir plus d’avis"}
+            {!loadingMoreReviews && <ChevronDown size={16} aria-hidden="true" />}
           </button>
         </div>}
       </div>
