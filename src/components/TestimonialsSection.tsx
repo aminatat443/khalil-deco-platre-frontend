@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, MessageSquareQuote, Star } from "lucide-react";
+import { ChevronDown, ChevronUp, MessageSquareQuote, Star } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -18,6 +18,8 @@ const REVIEW_PAGE_SIZE = 3;
 const TestimonialsSection = () => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [hasMoreReviews, setHasMoreReviews] = useState(false);
+  const [hasInitialMoreReviews, setHasInitialMoreReviews] = useState(false);
+  const [reviewsExpanded, setReviewsExpanded] = useState(false);
   const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
   const [ceilingTypes, setCeilingTypes] = useState<CeilingTypeOption[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -36,6 +38,7 @@ const TestimonialsSection = () => {
       .then((page) => {
         setReviews(page.slice(0, REVIEW_PAGE_SIZE));
         setHasMoreReviews(page.length > REVIEW_PAGE_SIZE);
+        setHasInitialMoreReviews(page.length > REVIEW_PAGE_SIZE);
       })
       .catch((reason) => toast.error(reason instanceof Error ? reason.message : "Impossible de charger les avis."));
     api<CeilingTypeOption[]>("/public/pricing")
@@ -52,11 +55,18 @@ const TestimonialsSection = () => {
       const page = await api<Review[]>(`/public/reviews?offset=${reviews.length}&limit=${REVIEW_PAGE_SIZE + 1}`);
       setReviews((current) => [...current, ...page.slice(0, REVIEW_PAGE_SIZE)]);
       setHasMoreReviews(page.length > REVIEW_PAGE_SIZE);
+      setReviewsExpanded(page.length <= REVIEW_PAGE_SIZE);
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : "Impossible de charger les avis suivants.");
     } finally {
       setLoadingMoreReviews(false);
     }
+  };
+
+  const showLessReviews = () => {
+    setReviews((current) => current.slice(0, REVIEW_PAGE_SIZE));
+    setReviewsExpanded(false);
+    setHasMoreReviews(hasInitialMoreReviews);
   };
 
   const submit = async (event: FormEvent) => {
@@ -123,10 +133,10 @@ const TestimonialsSection = () => {
             </motion.article>)}
           </div>}
         </div> : <p className="mt-10 border-y border-border py-8 text-sm text-muted-foreground">Aucun avis publié pour le moment.</p>}
-        {hasMoreReviews && <div className="mt-8 flex justify-center">
-          <button type="button" onClick={loadMoreReviews} disabled={loadingMoreReviews} aria-live="polite" className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#294b35] px-6 text-sm font-semibold text-[#294b35] transition-colors hover:bg-[#f4f7f4] disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none">
-            {loadingMoreReviews ? "Chargement…" : "Voir plus d’avis"}
-            {!loadingMoreReviews && <ChevronDown size={16} aria-hidden="true" />}
+        {(hasMoreReviews || reviewsExpanded) && <div className="mt-8 flex justify-center">
+          <button type="button" onClick={reviewsExpanded ? showLessReviews : loadMoreReviews} disabled={loadingMoreReviews} aria-live="polite" className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#294b35] px-6 text-sm font-semibold text-[#294b35] transition-colors hover:bg-[#f4f7f4] disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none">
+            {loadingMoreReviews ? "Chargement…" : reviewsExpanded ? "Voir moins d’avis" : "Voir plus d’avis"}
+            {!loadingMoreReviews && (reviewsExpanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />)}
           </button>
         </div>}
       </div>
