@@ -46,7 +46,7 @@ function PdfPage({
 
         const baseViewport = page.getViewport({ scale: 1 });
         const viewport = page.getViewport({ scale: width / baseViewport.width });
-        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
         const canvas = canvasRef.current;
         const context = canvas?.getContext("2d", { alpha: false });
         if (!canvas || !context) throw new Error("Canvas indisponible");
