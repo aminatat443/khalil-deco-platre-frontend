@@ -14,7 +14,7 @@ type PublicQuoteData = {
     project: { totalArea: number; location: string; description: string; rooms: Array<{ name: string; area: number }> };
     items: Array<{ key: string; kind?: string; floorName?: string; apartmentName?: string; sectionName?: string; roomName?: string; parentRoomName?: string; ceilingTypeName?: string; label: string; unit: string; quantity: number; unitPrice: number; amount: number }>;
     totals: { subtotal: number; discount: number; total: number };
-    company: { name: string; phone: string; email: string; address: string; rccm?: string; ninea?: string };
+    company: { name: string; legalName?: string; description?: string; phone: string; secondaryPhone?: string; whatsapp?: string; email: string; address: string; website?: string; rccm?: string; ninea?: string; otherId?: string };
     documentSettings: { quoteValidityDays: number; paymentTerms: string; generalTerms: string; legalText: string };
   };
   expiresAt: string;
@@ -134,7 +134,19 @@ export default function PublicQuote() {
 
       <section className="ml-auto mt-5 max-w-sm space-y-2 text-sm"><div className="flex justify-between gap-4 text-[#687068]"><span>Sous-total</span><span>{formatCurrency(quote.totals.subtotal)}</span></div>{quote.totals.discount > 0 && <div className="flex justify-between gap-4 text-[#687068]"><span>Remise</span><span>- {formatCurrency(quote.totals.discount)}</span></div>}<div className="flex justify-between gap-4 border-t border-[#dcd9d1] pt-3 text-base font-semibold"><span>Total estimatif</span><span className="text-[#815d3e]">{formatCurrency(quote.totals.total)}</span></div></section>
 
-      <section className="mt-7 grid gap-6 border-t border-[#e4e1d9] pt-6 sm:grid-cols-2"><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">ÉMIS PAR</h2><p className="mt-2 font-semibold">{quote.company.name}</p><p className="mt-1 whitespace-pre-line text-sm text-[#687068]">{[quote.company.address, quote.company.phone, quote.company.email, quote.company.rccm && `RCCM : ${quote.company.rccm}`, quote.company.ninea && `NINEA : ${quote.company.ninea}`].filter(Boolean).join("\n")}</p></div><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">CONDITIONS</h2><p className="mt-2 text-sm leading-6 text-[#687068]">Validité : {quote.documentSettings.quoteValidityDays} jours{quote.documentSettings.paymentTerms ? `\n${quote.documentSettings.paymentTerms}` : ""}</p>{quote.documentSettings.generalTerms && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-[#687068]">{quote.documentSettings.generalTerms}</p>}{quote.documentSettings.legalText && <p className="mt-2 whitespace-pre-line text-xs leading-5 text-[#85877f]">{quote.documentSettings.legalText}</p>}</div></section>
+      <section className="mt-7 grid gap-6 border-t border-[#e4e1d9] pt-6 sm:grid-cols-2"><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">ÉMIS PAR</h2><p className="mt-2 font-semibold">{quote.company.name}</p><p className="mt-1 whitespace-pre-line text-sm text-[#687068]">{[
+        quote.company.legalName && `Raison sociale : ${quote.company.legalName}`,
+        quote.company.description && `Description : ${quote.company.description}`,
+        quote.company.address,
+        quote.company.phone,
+        quote.company.secondaryPhone && `Téléphone secondaire : ${quote.company.secondaryPhone}`,
+        quote.company.whatsapp && `WhatsApp : ${quote.company.whatsapp}`,
+        quote.company.email,
+        quote.company.website,
+        quote.company.rccm && `RCCM : ${quote.company.rccm}`,
+        quote.company.ninea && `NINEA : ${quote.company.ninea}`,
+        quote.company.otherId && `Autre identifiant : ${quote.company.otherId}`,
+      ].filter(Boolean).join("\n")}</p></div><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">CONDITIONS</h2><p className="mt-2 text-sm leading-6 text-[#687068]">Validité : {quote.documentSettings.quoteValidityDays} jours{quote.documentSettings.paymentTerms ? `\n${quote.documentSettings.paymentTerms}` : ""}</p>{quote.documentSettings.generalTerms && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-[#687068]">{quote.documentSettings.generalTerms}</p>}{quote.documentSettings.legalText && <p className="mt-2 whitespace-pre-line text-xs leading-5 text-[#85877f]">{quote.documentSettings.legalText}</p>}</div></section>
 
       {error && <p role="alert" className="mt-6 border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}{notice && <p role="status" className="mt-6 border border-green-200 bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
       <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">

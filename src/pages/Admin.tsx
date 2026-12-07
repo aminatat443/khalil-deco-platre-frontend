@@ -248,6 +248,17 @@ const navigation: Array<{
   { id: "ceilingModels", label: "Modèles de plafonds", icon: Ruler, group: "CONTENU", permission: "ceiling_models.manage" },
 ];
 
+const adminTabStorageKey = "kdp-admin-active-tab";
+
+function readSavedAdminTab(): Tab {
+  try {
+    const savedTab = window.localStorage.getItem(adminTabStorageKey);
+    return navigation.find((item) => item.id === savedTab)?.id ?? "overview";
+  } catch {
+    return "overview";
+  }
+}
+
 function Field({
   label,
   value,
@@ -375,7 +386,7 @@ function Admin() {
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(readSavedAdminTab);
   const [quoteStatusFilter, setQuoteStatusFilter] = useState("");
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("");
   const [initialQuoteId, setInitialQuoteId] = useState<number | null>(null);
@@ -394,6 +405,14 @@ function Admin() {
     setThemeScope(true);
     return () => setThemeScope(false);
   }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(adminTabStorageKey, tab);
+    } catch {
+      // L’application reste utilisable même si le stockage local est désactivé.
+    }
+  }, [tab]);
 
   useEffect(() => {
     if (!mobileNav) return;

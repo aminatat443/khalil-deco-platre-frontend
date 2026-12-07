@@ -15,7 +15,7 @@ type PublicInvoiceData = {
     project: { totalArea: number; location: string; description: string; rooms: Array<{ name: string; area: number }> };
     items: Array<{ key: string; kind?: string; floorName?: string; apartmentName?: string; sectionName?: string; roomName?: string; parentRoomName?: string; ceilingTypeName?: string; label: string; unit: string; quantity: number; unitPrice: number; amount: number }>;
     totals: { subtotal: number; discount: number; total: number };
-    company: { name: string; phone: string; email: string; address: string; rccm?: string; ninea?: string };
+    company: { name: string; legalName?: string; description?: string; phone: string; secondaryPhone?: string; whatsapp?: string; email: string; address: string; website?: string; rccm?: string; ninea?: string; otherId?: string };
     documentSettings: { paymentTerms: string; generalTerms: string; legalText: string };
     payments: Array<{ amount: number; method: string; reference: string | null; paid_at: string }>;
     paid: number;
@@ -96,7 +96,19 @@ export default function PublicInvoice() {
 
       <section className="ml-auto mt-5 max-w-sm space-y-2 text-sm"><div className="flex justify-between gap-4 text-[#687068]"><span>Sous-total</span><span>{formatCurrency(invoice.totals.subtotal)}</span></div>{invoice.totals.discount > 0 && <div className="flex justify-between gap-4 text-[#687068]"><span>Remise</span><span>- {formatCurrency(invoice.totals.discount)}</span></div>}<div className="flex justify-between gap-4 border-t border-[#dcd9d1] pt-3 text-base font-semibold"><span>Total</span><span>{formatCurrency(invoice.totals.total)}</span></div><div className="flex justify-between gap-4 text-[#687068]"><span>Montant payé</span><span>{formatCurrency(invoice.paid)}</span></div><div className="flex justify-between gap-4 font-semibold"><span>Reste à payer</span><span className={invoice.remaining === 0 ? "text-[#3f6948]" : "text-[#98643c]"}>{formatCurrency(invoice.remaining)}</span></div></section>
 
-      <section className="mt-7 grid gap-6 border-t border-[#e4e1d9] pt-6 sm:grid-cols-2"><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">PAIEMENTS ENREGISTRÉS</h2>{invoice.payments.length ? <div className="mt-2 divide-y divide-[#efede7]">{invoice.payments.map((payment, index) => <div key={`${payment.paid_at}-${index}`} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 text-sm"><span>{payment.method}{payment.reference ? ` · ${payment.reference}` : ""}</span><span>{new Date(payment.paid_at).toLocaleDateString("fr-FR")} · {formatCurrency(payment.amount)}</span></div>)}</div> : <p className="mt-2 text-sm text-[#85877f]">Aucun paiement enregistré.</p>}</div><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">ÉMIS PAR</h2><p className="mt-2 font-semibold">{invoice.company.name}</p><p className="mt-1 whitespace-pre-line text-sm text-[#687068]">{["Fait à Dakar", invoice.company.phone, invoice.company.email, invoice.company.rccm && `RCCM : ${invoice.company.rccm}`, invoice.company.ninea && `NINEA : ${invoice.company.ninea}`].filter(Boolean).join("\n")}</p></div></section>
+      <section className="mt-7 grid gap-6 border-t border-[#e4e1d9] pt-6 sm:grid-cols-2"><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">PAIEMENTS ENREGISTRÉS</h2>{invoice.payments.length ? <div className="mt-2 divide-y divide-[#efede7]">{invoice.payments.map((payment, index) => <div key={`${payment.paid_at}-${index}`} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 text-sm"><span>{payment.method}{payment.reference ? ` · ${payment.reference}` : ""}</span><span>{new Date(payment.paid_at).toLocaleDateString("fr-FR")} · {formatCurrency(payment.amount)}</span></div>)}</div> : <p className="mt-2 text-sm text-[#85877f]">Aucun paiement enregistré.</p>}</div><div><h2 className="text-xs font-semibold tracking-wide text-[#a97850]">ÉMIS PAR</h2><p className="mt-2 font-semibold">{invoice.company.name}</p><p className="mt-1 whitespace-pre-line text-sm text-[#687068]">{[
+        invoice.company.legalName && `Raison sociale : ${invoice.company.legalName}`,
+        invoice.company.description && `Description : ${invoice.company.description}`,
+        "Fait à Dakar",
+        invoice.company.phone,
+        invoice.company.secondaryPhone && `Téléphone secondaire : ${invoice.company.secondaryPhone}`,
+        invoice.company.whatsapp && `WhatsApp : ${invoice.company.whatsapp}`,
+        invoice.company.email,
+        invoice.company.website,
+        invoice.company.rccm && `RCCM : ${invoice.company.rccm}`,
+        invoice.company.ninea && `NINEA : ${invoice.company.ninea}`,
+        invoice.company.otherId && `Autre identifiant : ${invoice.company.otherId}`,
+      ].filter(Boolean).join("\n")}</p></div></section>
 
       {invoice.documentSettings.paymentTerms && <p className="mt-5 whitespace-pre-line text-sm leading-6 text-[#687068]">{invoice.documentSettings.paymentTerms}</p>}{invoice.documentSettings.generalTerms && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[#687068]">{invoice.documentSettings.generalTerms}</p>}{invoice.documentSettings.legalText && <p className="mt-3 whitespace-pre-line text-xs leading-5 text-[#85877f]">{invoice.documentSettings.legalText}</p>}
       {error && <p role="alert" className="mt-6 border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
