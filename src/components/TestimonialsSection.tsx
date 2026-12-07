@@ -13,7 +13,7 @@ import { api } from "@/lib/api";
 
 type Review = { name: string; rating: number; comment: string; createdAt: string; ceilingTypeName?: string; realizationTitle?: string };
 type CeilingTypeOption = { key: string; name: string; calculation: string };
-const REVIEW_PAGE_SIZE = 6;
+const REVIEW_PAGE_SIZE = 3;
 
 const TestimonialsSection = () => {
   const [reviews, setReviews] = useState<Review[]>([]);
