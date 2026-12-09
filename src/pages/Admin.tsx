@@ -2879,10 +2879,16 @@ type CommercialDocument = {
   created_at: string;
   signed_at?: string | null;
   signed_by_name?: string | null;
+  signedEvidence?: { snapshotSha256?: string; clientSignatureCaptured?: boolean; companySignatureCaptured?: boolean };
   snapshot?: {
     quote?: Quote;
     payment?: { amount: number; amountInWords: string; method: string; reference?: string; paidAt: string; invoiceTotal: number; totalPaid: number; balance: number; reason: string } | null;
   };
+  parent_document_id?: number | null;
+  amendment_reason?: string;
+  printed_at?: string | null;
+  reservationsList?: Array<{ id: number; description: string; correction: string; status: "open" | "in_progress" | "resolved" | "cancelled"; due_at?: string | null; follow_up_at?: string | null; resolved_at?: string | null }>;
+  artifacts?: Array<{ id: number; artifact_type: "generated" | "downloaded" | "printed" | "signed"; filename: string; sha256: string; created_at: string }>;
   history?: Array<{ action: string; created_at: string; details_json: string }>;
   versions?: Array<{ version: number; created_at: string }>;
 };
@@ -2946,6 +2952,17 @@ function emptyCommercialDocumentDetails(type: CommercialDocument["document_type"
   return { observedAt: "", situation: "", participants: "", actions: "", clientSignatory: "", companySignatory: "" };
 }
 
+async function readImageAsDataUrl(file: File): Promise<string> {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error("Utilisez une image PNG, JPEG ou WebP.");
+  if (file.size > 650000) throw new Error("La signature ne doit pas dépasser 650 Ko.");
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Lecture de la signature impossible."));
+    reader.readAsDataURL(file);
+  });
+}
+
 function CommercialDetailsFields({
   type,
   details,
@@ -2986,6 +3003,15 @@ function CommercialDocuments({ run }: {
   const [paymentId, setPaymentId] = useState("");
   const [reservations, setReservations] = useState("");
   const [notes, setNotes] = useState("");
+  const [reservationDescription, setReservationDescription] = useState("");
+  const [reservationDueAt, setReservationDueAt] = useState("");
+  const [reservationFollowUpAt, setReservationFollowUpAt] = useState("");
+  const [clientSignature, setClientSignature] = useState("");
+  const [companySignature, setCompanySignature] = useState("");
+  const [amendmentOpen, setAmendmentOpen] = useState(false);
+  const [amendmentReason, setAmendmentReason] = useState("");
+  const [amendmentDocument, setAmendmentDocument] = useState<CommercialDocument | null>(null);
+  const [reservationCorrections, setReservationCorrections] = useState<Record<number, string>>({});
   const [details, setDetails] = useState<CommercialDocumentDetails>(() => emptyCommercialDocumentDetails("contract"));
   const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string } | null>(null);
   const refresh = useCallback(async () => {
@@ -3075,13 +3101,57 @@ function CommercialDocuments({ run }: {
   const recordSignature = async (item: CommercialDocument) => {
     if (!(await confirm({
       title: "Enregistrer la signature manuellement ?",
-      message: "Cette action consignera les noms des signataires et l’utilisateur qui l’enregistre. Elle ne constitue pas une vérification électronique.",
+      message: "Cette action consignera les noms, les images facultatives des signatures et l’utilisateur qui enregistre. Elle ne constitue pas une vérification électronique.",
       confirmLabel: "Enregistrer la signature",
     }))) return;
     await run(async () => {
-      await api(`/admin/commercial-documents/${item.id}/record-signature`, { method: "POST" });
+      await api(`/admin/commercial-documents/${item.id}/record-signature`, {
+        method: "POST",
+        body: JSON.stringify({ clientSignature: clientSignature || undefined, companySignature: companySignature || undefined }),
+      });
       await refreshSelected(item.id);
+      await getPdf(item, "signed");
+      setClientSignature("");
+      setCompanySignature("");
     }, "Enregistrement manuel de la signature conservé dans l’historique.");
+  };
+  const createAmendment = async (item: CommercialDocument) => {
+    setAmendmentDocument(item);
+    setAmendmentReason("");
+    setAmendmentOpen(true);
+  };
+  const submitAmendment = async () => {
+    if (!amendmentDocument || amendmentReason.trim().length < 3) return;
+    await run(async () => {
+      const created = await api<CommercialDocument>(`/admin/commercial-documents/${amendmentDocument.id}/amendment`, {
+        method: "POST",
+        body: JSON.stringify({ reason: amendmentReason.trim() }),
+      });
+      setAmendmentOpen(false);
+      setAmendmentDocument(null);
+      await refreshSelected(created.id);
+    }, "Avenant créé.");
+  };
+  const updateReservation = async (documentId: number, reservationId: number, status: "open" | "in_progress" | "resolved" | "cancelled", correction?: string, dueAt?: string, followUpAt?: string) => {
+    await run(async () => {
+      await api(`/admin/commercial-documents/reservations/${reservationId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, correction, dueAt: dueAt || undefined, followUpAt: followUpAt || undefined }),
+      });
+      await refreshSelected(documentId);
+    }, "Réserve mise à jour.");
+  };
+  const addReservation = async (item: CommercialDocument, description: string) => {
+    if (!description.trim()) return;
+    await run(async () => {
+      await api(`/admin/commercial-documents/${item.id}/reservations`, {
+        method: "POST",
+        body: JSON.stringify({ description: description.trim(), correction: "", dueAt: reservationDueAt, followUpAt: reservationFollowUpAt }),
+      });
+      await refreshSelected(item.id);
+      setReservationDueAt("");
+      setReservationFollowUpAt("");
+    }, "Réserve ajoutée.");
   };
   const cancelDocument = async (item: CommercialDocument) => {
     if (!(await confirm({ title: "Annuler ce document ?", message: `${item.number} restera dans l’historique.`, confirmLabel: "Annuler le document", destructive: true }))) return;
@@ -3096,12 +3166,12 @@ function CommercialDocuments({ run }: {
       await refreshSelected(item.id);
     }, "Brouillon mis à jour.");
   };
-  const getPdf = async (item: CommercialDocument) => {
-    const blob = await api<Blob>(`/admin/commercial-documents/${item.id}/pdf`);
+  const getPdf = async (item: CommercialDocument, action: "generated" | "downloaded" | "printed" | "signed" = "generated") => {
+    const blob = await api<Blob>(`/admin/commercial-documents/${item.id}/pdf?action=${action}`);
     return URL.createObjectURL(blob);
   };
   const download = (item: CommercialDocument) => run(async () => {
-    const url = await getPdf(item);
+    const url = await getPdf(item, "downloaded");
     const link = document.createElement("a");
     link.href = url;
     link.download = `${item.number}.pdf`;
@@ -3114,7 +3184,7 @@ function CommercialDocuments({ run }: {
   const print = (item: CommercialDocument) => {
     const printWindow = window.open("about:blank", "_blank");
     void run(async () => {
-      const url = await getPdf(item);
+      const url = await getPdf(item, "printed");
       if (printWindow) {
         printWindow.location.href = url;
         printWindow.addEventListener("load", () => printWindow.print(), { once: true });
@@ -3126,6 +3196,33 @@ function CommercialDocuments({ run }: {
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
+    });
+  };
+  const downloadArtifact = async (artifactId: number, filename: string) => {
+    await run(async () => {
+      const blob = await api<Blob>(`/admin/commercial-documents/artifacts/${artifactId}`);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  };
+  const verifyArtifact = async (artifactId: number) => {
+    await run(async () => {
+      const result = await api<{ valid: boolean; reason: string; sha256: string }>(`/admin/commercial-documents/artifacts/${artifactId}/verify`);
+      if (result.valid) toast.success("Archive vérifiée", { description: "L’empreinte SHA-256 correspond au PDF conservé." });
+      else toast.error("Intégrité invalide", { description: result.reason });
+    });
+  };
+  const verifySignature = async (item: CommercialDocument) => {
+    await run(async () => {
+      const result = await api<{ valid: boolean; reason: string; algorithm: string | null }>(`/admin/commercial-documents/${item.id}/verify-signature`);
+      if (result.valid) toast.success("Signature cryptographique valide", { description: result.algorithm || "Signature vérifiée." });
+      else toast.error("Signature non vérifiable", { description: result.reason === "signature_key_not_configured"
+        ? "Aucune clé DOCUMENT_SIGNING_PRIVATE_KEY_PEM configurée."
+        : result.reason });
     });
   };
   const selectedQuoteDetails = selected?.snapshot?.quote;
@@ -3169,6 +3266,7 @@ function CommercialDocuments({ run }: {
               <button aria-label={`Imprimer ${item.number}`} onClick={() => print(item)} className="border px-2 py-2 text-xs"><Printer size={14} /></button>
               {item.status === "draft" && <button onClick={() => void finalize(item)} className="border border-[#c6d1c7] px-2 py-2 text-xs">{item.document_type === "contract" ? "Préparer" : "Émettre"}</button>}
               {item.status === "pending_signature" && <button onClick={() => void api<CommercialDocument>(`/admin/commercial-documents/${item.id}`).then(recordSignature)} className="border border-[#c6d1c7] px-2 py-2 text-xs">Enregistrer signature</button>}
+              {item.document_type === "contract" && ["signed", "pending_signature"].includes(item.status) && <button onClick={() => void createAmendment(item)} className="border border-[#c6d1c7] px-2 py-2 text-xs">Avenant</button>}
             </div></td>
           </tr>)}
           {!visible.length && <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-[#85877f]">{loading ? "Chargement…" : "Aucun document trouvé."}</td></tr>}
@@ -3201,10 +3299,75 @@ function CommercialDocuments({ run }: {
             <CommercialDetailsFields type={selected.document_type} details={selected.details} onChange={(key, value) => setSelected({ ...selected, details: { ...selected.details, [key]: value } })} />
             <div className="flex flex-wrap gap-2"><button onClick={() => void finalize(selected)} className="min-h-10 bg-[#293b32] px-4 text-sm text-white">{selected.document_type === "contract" ? "Préparer pour signature" : "Émettre"}</button><button onClick={() => void saveDraft(selected)} className="min-h-10 border px-4 text-sm">Enregistrer brouillon</button></div>
           </div>}
-          {selected.status === "pending_signature" && <div className="space-y-2"><p className="text-sm">Le contenu est figé. Cette étape enregistre manuellement les signataires nommés; elle ne vérifie pas leur signature.</p><button onClick={() => void recordSignature(selected)} className="min-h-10 bg-[#293b32] px-4 text-sm text-white">Enregistrer la signature</button></div>}
+          {selected.status === "pending_signature" && <div className="space-y-3">
+            <p className="text-sm">Le contenu est figé. Cette étape enregistre les signataires nommés; elle ne vérifie pas une signature électronique.</p>
+            <label className="block text-sm">Image de signature du client (PNG, JPEG ou WebP, 650 Ko max)
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                void readImageAsDataUrl(file).then(setClientSignature).catch((error) => toast.error(error instanceof Error ? error.message : "Image invalide."));
+              }} className="mt-1 block w-full text-xs" />
+            </label>
+            <label className="block text-sm">Image de signature de l’entreprise (PNG, JPEG ou WebP, 650 Ko max)
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                void readImageAsDataUrl(file).then(setCompanySignature).catch((error) => toast.error(error instanceof Error ? error.message : "Image invalide."));
+              }} className="mt-1 block w-full text-xs" />
+            </label>
+            <button onClick={() => void recordSignature(selected)} className="min-h-10 bg-[#293b32] px-4 text-sm text-white">Enregistrer la signature</button>
+          </div>}
+          {selected.document_type === "reception" && <section className="space-y-3 border border-[#e8e5de] p-4 dark:border-[#2b342c]">
+            <h3 className="text-sm font-semibold">Réserves et corrections</h3>
+            <div className="flex gap-2">
+              <input value={reservationDescription} onChange={(event) => setReservationDescription(event.target.value)} placeholder="Décrire une réserve" className="min-w-0 flex-1 border bg-white px-3 py-2 text-sm dark:bg-[#1b221c]" />
+              <button onClick={() => { void addReservation(selected, reservationDescription); setReservationDescription(""); }} className="border px-3 text-sm">Ajouter</button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block text-xs">Échéance
+                <input type="date" value={reservationDueAt} onChange={(event) => setReservationDueAt(event.target.value)} className="mt-1 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" />
+              </label>
+              <label className="block text-xs">Suivi
+                <input type="date" value={reservationFollowUpAt} onChange={(event) => setReservationFollowUpAt(event.target.value)} className="mt-1 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" />
+              </label>
+            </div>
+            {(selected.reservationsList || []).map((reservation) => <div key={reservation.id} className="border-t pt-3 text-xs">
+              <p className="font-semibold">{reservation.description}</p>
+              {reservation.correction && <p className="mt-1">Correction prévue : {reservation.correction}</p>}
+              <textarea
+                value={reservationCorrections[reservation.id] ?? reservation.correction ?? ""}
+                onChange={(event) => setReservationCorrections((current) => ({ ...current, [reservation.id]: event.target.value }))}
+                placeholder="Correction à effectuer"
+                className="mt-2 min-h-16 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]"
+              />
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(["open", "in_progress", "resolved", "cancelled"] as const).map((status) => <button key={status} onClick={() => void updateReservation(selected.id, reservation.id, status, reservationCorrections[reservation.id] ?? reservation.correction)} className={`border px-2 py-1 ${reservation.status === status ? "bg-[#293b32] text-white" : ""}`}>{status === "open" ? "Ouverte" : status === "in_progress" ? "En cours" : status === "resolved" ? "Résolue" : "Annulée"}</button>)}
+              </div>
+            </div>)}
+            {!selected.reservationsList?.length && <p className="text-xs text-[#85877f]">Aucune réserve structurée.</p>}
+          </section>}
+          {selected.status === "signed" && <button onClick={() => void createAmendment(selected)} className="min-h-10 border px-4 text-sm">Créer un avenant</button>}
+          {selected.status === "signed" && <button onClick={() => void verifySignature(selected)} className="min-h-10 border px-4 text-sm">Vérifier la signature cryptographique</button>}
           {selected.status !== "cancelled" && <button onClick={() => void cancelDocument(selected)} className="min-h-10 border px-4 text-sm">Annuler le document</button>}
-          <section><h3 className="mb-2 text-sm font-semibold">Historique et versions</h3><div className="space-y-2 text-xs">{selected.versions?.map((version) => <p key={version.version}>Version {version.version} · {new Date(version.created_at).toLocaleString("fr-FR")}</p>)}{selected.history?.map((entry, index) => <p key={`${entry.action}-${index}`}>{entry.action} · {new Date(entry.created_at).toLocaleString("fr-FR")}</p>)}</div></section>
+          {selected.parent_document_id && <p className="text-xs">Avenant du document #{selected.parent_document_id} · {selected.amendment_reason}</p>}
+          {selected.printed_at && <p className="text-xs"><b>Imprimé le</b> {new Date(selected.printed_at).toLocaleString("fr-FR")}</p>}
+          <section><h3 className="mb-2 text-sm font-semibold">Historique, versions et preuves PDF</h3><div className="space-y-2 text-xs">{selected.versions?.map((version) => <p key={version.version}>Version {version.version} · {new Date(version.created_at).toLocaleString("fr-FR")}</p>)}{selected.artifacts?.map((artifact) => <div key={artifact.id} className="flex flex-wrap items-center gap-2 border-t pt-2"><span>{artifact.artifact_type} · {artifact.filename} · SHA-256 {artifact.sha256.slice(0, 16)}…</span>{artifact.artifact_type !== "signed" && <button onClick={() => void downloadArtifact(artifact.id, artifact.filename)} className="border px-2 py-1">Télécharger l’archive</button>}<button onClick={() => void verifyArtifact(artifact.id)} className="border px-2 py-1">Vérifier</button></div>)}{selected.history?.map((entry, index) => <p key={`${entry.action}-${index}`}>{entry.action} · {new Date(entry.created_at).toLocaleString("fr-FR")}</p>)}</div></section>
         </>}
+      </DialogContent>
+    </Dialog>
+    <Dialog open={amendmentOpen} onOpenChange={(open) => { if (!open) { setAmendmentOpen(false); setAmendmentDocument(null); } }}>
+      <DialogContent className="max-w-lg border-[#e8e5de] bg-[#fbfaf7] dark:border-[#2b342c] dark:bg-[#171d18]">
+        <DialogHeader>
+          <DialogTitle>Créer un avenant</DialogTitle>
+          <DialogDescription>Le motif sera conservé avec la nouvelle version brouillon.</DialogDescription>
+        </DialogHeader>
+        <label className="block text-sm">Motif de l’avenant
+          <textarea value={amendmentReason} onChange={(event) => setAmendmentReason(event.target.value)} className="mt-1 min-h-28 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" />
+        </label>
+        <div className="flex justify-end gap-2">
+          <button onClick={() => { setAmendmentOpen(false); setAmendmentDocument(null); }} className="min-h-10 border px-4 text-sm">Fermer</button>
+          <button disabled={amendmentReason.trim().length < 3} onClick={() => void submitAmendment()} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer l’avenant</button>
+        </div>
       </DialogContent>
     </Dialog>
     <Dialog open={Boolean(pdfPreview)} onOpenChange={(open) => { if (!open) closePdfPreview(); }}>
