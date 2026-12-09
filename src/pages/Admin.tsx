@@ -2976,8 +2976,10 @@ function CommercialDetailsFields({
     {commercialDocumentFields[type].map((field) => <label key={field.key} className={`block text-sm ${field.kind === "textarea" ? "sm:col-span-2" : ""}`}>
       {field.label}
       {field.kind === "textarea"
-        ? <textarea value={String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value)} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" />
-        : <input type={field.kind || "text"} min={field.kind === "number" ? 0 : undefined} step={field.kind === "number" ? 1 : undefined} value={details[field.key] ?? ""} onChange={(event) => onChange(field.key, field.kind === "number" ? Number(event.target.value) : event.target.value)} className="mt-1 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" />}
+        ? <textarea value={String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value)} className="mt-1.5 min-h-24 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />
+        : field.kind === "number"
+          ? <NumericInput min="0" step="1" value={details[field.key] ?? ""} onChange={(event) => onChange(field.key, event.target.value === "" ? "" : Number(event.target.value))} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />
+          : <input type={field.kind || "text"} value={details[field.key] ?? ""} onChange={(event) => onChange(field.key, event.target.value)} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />}
     </label>)}
   </div>;
 }
@@ -2997,6 +2999,7 @@ function CommercialDocuments({ run }: {
   const [projectFilter, setProjectFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [createStep, setCreateStep] = useState(0);
   const [selected, setSelected] = useState<CommercialDocument | null>(null);
   const [type, setType] = useState<CommercialDocument["document_type"]>("contract");
   const [quoteId, setQuoteId] = useState("");
@@ -3061,8 +3064,14 @@ function CommercialDocuments({ run }: {
     setPaymentId("");
     setReservations("");
     setNotes("");
+    setCreateStep(0);
     setCreateOpen(true);
   };
+  const canAdvanceCreate = createStep === 0
+    ? Boolean(selectedQuote && (type !== "payment" || paymentId))
+    : createStep === 1
+      ? Boolean(validDetails && (type !== "reception" || reservations.trim()))
+      : false;
   const create = async () => {
     if (!selectedQuote) return;
     await run(async () => {
@@ -3275,18 +3284,69 @@ function CommercialDocuments({ run }: {
     </div>
     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
       <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18]">
-        <DialogHeader><DialogTitle className="font-heading text-2xl">Créer un document</DialogTitle><DialogDescription>Le document reprend les données figées du devis accepté sélectionné.</DialogDescription></DialogHeader>
-        <div className="space-y-4">
-          <label className="block text-sm">Type<select value={type} onChange={(event) => { const next = event.target.value as CommercialDocument["document_type"]; setType(next); setDetails(emptyCommercialDocumentDetails(next)); setPaymentId(""); }} className="mt-1 w-full border bg-white dark:bg-[#1b221c] px-3 py-2.5">{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-          <label className="block text-sm">Devis accepté<select value={quoteId} onChange={(event) => { setQuoteId(event.target.value); setPaymentId(""); }} className="mt-1 w-full border bg-white dark:bg-[#1b221c] px-3 py-2.5"><option value="">Choisir un devis</option>{quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {formatCurrency(quote.totals.total)}</option>)}</select></label>
-          {type === "payment" && <label className="block text-sm">Paiement enregistré<select value={paymentId} onChange={(event) => setPaymentId(event.target.value)} className="mt-1 w-full border bg-white dark:bg-[#1b221c] px-3 py-2.5"><option value="">Choisir un paiement</option>{availablePayments.map((payment) => <option key={payment.id} value={payment.id}>{payment.invoiceNumber} · {formatCurrency(payment.amount)} · {payment.method} · {new Date(payment.paidAt).toLocaleDateString("fr-FR")}</option>)}</select></label>}
-          {type === "reception" && <label className="block text-sm">Réserves (indiquer « Aucune » si nécessaire)<textarea required value={reservations} onChange={(event) => setReservations(event.target.value)} className="mt-1 min-h-24 w-full border bg-white dark:bg-[#1b221c] px-3 py-2.5" /></label>}
-          {type === "contract" && selectedQuote && <p className="border bg-white p-3 text-sm dark:bg-[#1b221c]">Solde calculé côté serveur : {formatCurrency(Math.max(0, selectedQuote.totals.total - Number(details.depositAmount || 0)))}</p>}
-          <CommercialDetailsFields type={type} details={details} onChange={(key, value) => setDetails((current) => ({ ...current, [key]: value }))} />
-          <label className="block text-sm">Observations<textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1 min-h-20 w-full border bg-white dark:bg-[#1b221c] px-3 py-2.5" /></label>
-          {selectedQuote && <p className="border border-[#e8e5de] p-3 text-sm">{selectedQuote.customer.name} · {selectedQuote.project.location} · {formatCurrency(selectedQuote.totals.total)}</p>}
+        <DialogHeader><DialogTitle className="font-heading text-2xl">Créer un document</DialogTitle><DialogDescription>Les informations du devis accepté et du paiement enregistré seront reprises automatiquement.</DialogDescription></DialogHeader>
+        <div className="grid grid-cols-3 gap-2" aria-label="Étapes de création">
+          {["Source", "Détails", "Vérification"].map((label, index) => <button key={label} type="button" onClick={() => { if (index < createStep) setCreateStep(index); }} disabled={index > createStep} className={`flex min-h-11 items-center gap-2 border px-2 text-left text-xs transition sm:px-3 ${index === createStep ? "border-[#293b32] bg-[#293b32] font-semibold text-white" : index < createStep ? "border-[#c6d1c7] bg-white text-[#293b32] dark:bg-[#1b221c]" : "border-[#e8e5de] text-[#85877f]"}`}>
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px]">{index < createStep ? "✓" : index + 1}</span><span>{label}</span>
+          </button>)}
         </div>
-        <div className="flex justify-end gap-2"><button onClick={() => setCreateOpen(false)} className="min-h-10 border px-4 text-sm">Fermer</button><button disabled={!selectedQuote || !validDetails || (type === "payment" && !paymentId) || (type === "reception" && !reservations.trim())} onClick={() => void create()} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer le brouillon</button></div>
+        {createStep === 0 && <div className="space-y-4">
+          <label className="block text-sm font-medium">Type de document
+            <select value={type} onChange={(event) => { const next = event.target.value as CommercialDocument["document_type"]; setType(next); setDetails(emptyCommercialDocumentDetails(next)); setPaymentId(""); }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+          </label>
+          <label className="block text-sm font-medium">Devis accepté
+            <select value={quoteId} onChange={(event) => {
+              const nextId = event.target.value;
+              setQuoteId(nextId);
+              setPaymentId("");
+              const quote = quotes.find((item) => String(item.id) === nextId);
+              if (quote) setDetails((current) => ({ ...current, clientSignatory: current.clientSignatory || quote.customer.name }));
+            }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
+              <option value="">Choisir un devis accepté</option>{quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {formatCurrency(quote.totals.total)}</option>)}
+            </select>
+          </label>
+          {type === "payment" && <label className="block text-sm font-medium">Paiement enregistré
+            <select value={paymentId} onChange={(event) => setPaymentId(event.target.value)} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]"><option value="">Choisir le règlement à justifier</option>{availablePayments.map((payment) => <option key={payment.id} value={payment.id}>{payment.invoiceNumber} · {formatCurrency(payment.amount)} · {payment.method} · {new Date(payment.paidAt).toLocaleDateString("fr-FR")}</option>)}</select>
+          </label>}
+          {selectedQuote && <div className="grid gap-3 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c] sm:grid-cols-3">
+            <div><p className="text-[10px] uppercase tracking-wider text-[#85877f]">Client</p><p className="mt-1 font-semibold">{selectedQuote.customer.name}</p></div>
+            <div><p className="text-[10px] uppercase tracking-wider text-[#85877f]">Chantier</p><p className="mt-1 font-semibold">{selectedQuote.project.location || "—"}</p></div>
+            <div><p className="text-[10px] uppercase tracking-wider text-[#85877f]">Montant accepté</p><p className="mt-1 font-semibold">{formatCurrency(selectedQuote.totals.total)}</p></div>
+          </div>}
+        </div>}
+        {createStep === 1 && <div className="space-y-4">
+          {type === "reception" && <label className="block text-sm font-medium">Réserves (indiquer « Aucune » si nécessaire)
+            <textarea required value={reservations} onChange={(event) => setReservations(event.target.value)} className="mt-1.5 min-h-24 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
+          </label>}
+          {type === "contract" && selectedQuote && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#e8e5de] bg-white px-4 py-3 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]"><span>Solde prévisionnel</span><strong>{formatCurrency(Math.max(0, selectedQuote.totals.total - Number(details.depositAmount || 0)))}</strong></div>}
+          <CommercialDetailsFields type={type} details={details} onChange={(key, value) => setDetails((current) => ({ ...current, [key]: value }))} />
+          <label className="block text-sm font-medium">Observations complémentaires
+            <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1.5 min-h-20 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
+          </label>
+        </div>}
+        {createStep === 2 && <div className="space-y-4">
+          <div className="border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
+            <div className="flex items-start justify-between gap-3 border-b pb-3"><div><p className="text-[10px] uppercase tracking-wider text-[#85877f]">Document à créer</p><h3 className="mt-1 font-heading text-lg">{commercialDocumentTypeLabels[type]}</h3></div><FileText className="text-[#8b7654]" size={20} /></div>
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+              <div><dt className="text-xs text-[#85877f]">Client</dt><dd className="mt-1 font-medium">{selectedQuote?.customer.name || "—"}</dd></div>
+              <div><dt className="text-xs text-[#85877f]">Référence du devis</dt><dd className="mt-1 font-medium">{selectedQuote?.number || "—"}</dd></div>
+              <div><dt className="text-xs text-[#85877f]">Chantier</dt><dd className="mt-1 font-medium">{selectedQuote?.project.location || "—"}</dd></div>
+              <div><dt className="text-xs text-[#85877f]">Montant convenu</dt><dd className="mt-1 font-medium">{selectedQuote ? formatCurrency(selectedQuote.totals.total) : "—"}</dd></div>
+              {type === "payment" && <div><dt className="text-xs text-[#85877f]">Paiement source</dt><dd className="mt-1 font-medium">{payments.find((payment) => String(payment.id) === paymentId)?.amount ? formatCurrency(payments.find((payment) => String(payment.id) === paymentId)!.amount) : "—"}</dd></div>}
+              {type === "contract" && <div><dt className="text-xs text-[#85877f]">Acompte / solde</dt><dd className="mt-1 font-medium">{formatCurrency(Number(details.depositAmount || 0))} / {formatCurrency(Math.max(0, (selectedQuote?.totals.total || 0) - Number(details.depositAmount || 0)))}</dd></div>}
+            </dl>
+          </div>
+          <p className="text-xs leading-relaxed text-[#73786f]">Le brouillon conservera ces données et sera prévisualisable en PDF avant son émission ou sa préparation pour signature.</p>
+        </div>}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5de] pt-4 dark:border-[#2b342c]">
+          <button onClick={() => setCreateOpen(false)} className="min-h-11 px-3 text-sm text-[#73786f] hover:text-[#293b32]">Fermer</button>
+          <div className="flex gap-2">
+            {createStep > 0 && <button onClick={() => setCreateStep((step) => step - 1)} className="min-h-11 border border-[#dedbd3] px-4 text-sm">Précédent</button>}
+            {createStep < 2
+              ? <button disabled={!canAdvanceCreate} onClick={() => setCreateStep((step) => step + 1)} className="inline-flex min-h-11 items-center gap-2 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Continuer<ChevronRight size={16} /></button>
+              : <button disabled={!selectedQuote || !validDetails || (type === "payment" && !paymentId) || (type === "reception" && !reservations.trim())} onClick={() => void create()} className="min-h-11 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer le brouillon</button>}
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
     <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
