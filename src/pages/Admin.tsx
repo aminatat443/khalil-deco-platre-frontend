@@ -4,6 +4,7 @@ import {
   useState,
   useRef,
   useMemo,
+  type ChangeEvent,
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -3211,19 +3212,26 @@ function HandoverItemsSummary({ details }: { details: CommercialDocumentDetails 
 }
 
 function SignatureCapture({
-  role,
   signerName,
   signature,
   onChange,
+  importedImage,
+  onImport,
 }: {
-  role: "client" | "company";
   signerName: string;
   signature: string;
   onChange: (value: string) => void;
+  importedImage: { dataUrl: string } | null;
+  onImport: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const [draftImage, setDraftImage] = useState("");
+  useEffect(() => {
+    if (!importedImage) return;
+    setDraftImage(importedImage.dataUrl);
+    onChange("");
+  }, [importedImage, onChange]);
   const point = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current!;
     const bounds = canvas.getBoundingClientRect();
@@ -3279,14 +3287,14 @@ function SignatureCapture({
   };
   return <section className="space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <div><h3 className="text-sm font-semibold">Signature {role === "client" ? "du client" : "du représentant de l’entreprise"}</h3><p className="mt-1 text-xs text-[#73786f]">{signerName || "Nom du signataire non renseigné"} · à dessiner au doigt, à la souris ou au stylet</p></div>
+      <div><h3 className="text-sm font-semibold">Signature du représentant de l’entreprise</h3><p className="mt-1 text-xs text-[#73786f]">{signerName || "Nom du signataire non renseigné"} · à dessiner au doigt, à la souris ou au stylet</p></div>
       <span className={`border px-2 py-1 text-xs ${signature ? "border-[#c6d1c7] text-[#293b32]" : "border-[#dedbd3] text-[#73786f]"}`}>{signature ? "Confirmée sur cet appareil" : "À confirmer"}</span>
     </div>
     <canvas
       ref={canvasRef}
       width={900}
       height={180}
-      aria-label={`Zone de signature ${role === "client" ? "du client" : "de l’entreprise"}`}
+      aria-label="Zone de signature de l’entreprise"
       onPointerDown={startDrawing}
       onPointerMove={draw}
       onPointerUp={stopDrawing}
@@ -3295,27 +3303,16 @@ function SignatureCapture({
     />
     {draftImage && <div className="flex items-center gap-3 border-t pt-2">
       <span className="text-xs font-medium">Aperçu avant confirmation</span>
-      <img src={draftImage} alt={`Aperçu signature ${role}`} className="h-12 max-w-48 border border-[#e8e5de] object-contain" />
+      <img src={draftImage} alt="Aperçu signature de l’entreprise" className="h-12 max-w-48 border border-[#e8e5de] object-contain" />
     </div>}
     {signature && <div className="flex items-center gap-3 border-t pt-2">
       <span className="text-xs font-medium">Signature confirmée</span>
-      <img src={signature} alt={`Signature confirmée ${role}`} className="h-12 max-w-48 border border-[#e8e5de] object-contain" />
+      <img src={signature} alt="Signature confirmée de l’entreprise" className="h-12 max-w-48 border border-[#e8e5de] object-contain" />
     </div>}
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={clear} className="min-h-10 border px-3 text-xs">Effacer / recommencer</button>
       <button type="button" disabled={!draftImage} onClick={confirmSignature} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50">Confirmer cette signature</button>
-      <label className="inline-flex min-h-10 cursor-pointer items-center border px-3 text-xs">
-        Importer une image
-        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (!file) return;
-          void readImageAsDataUrl(file).then((value) => {
-            setDraftImage(value);
-            onChange("");
-          }).catch((error) => toast.error(error instanceof Error ? error.message : "Image invalide."));
-          event.target.value = "";
-        }} />
-      </label>
+      <button type="button" onClick={onImport} className="inline-flex min-h-10 cursor-pointer items-center border px-3 text-xs">Importer une image</button>
     </div>
     <p className="text-[11px] leading-relaxed text-[#73786f]">La signature manuscrite ou importée est enregistrée comme preuve visuelle; elle ne vérifie pas l’identité du signataire.</p>
   </section>;
@@ -3349,8 +3346,9 @@ function CommercialDocuments({ run }: {
   const [reservationDescription, setReservationDescription] = useState("");
   const [reservationDueAt, setReservationDueAt] = useState("");
   const [reservationFollowUpAt, setReservationFollowUpAt] = useState("");
-  const [clientSignature, setClientSignature] = useState("");
   const [companySignature, setCompanySignature] = useState("");
+  const signatureFileInputRef = useRef<HTMLInputElement>(null);
+  const [importedSignature, setImportedSignature] = useState<{ dataUrl: string } | null>(null);
   const [amendmentOpen, setAmendmentOpen] = useState(false);
   const [amendmentReason, setAmendmentReason] = useState("");
   const [amendmentDocument, setAmendmentDocument] = useState<CommercialDocument | null>(null);
@@ -3371,9 +3369,19 @@ function CommercialDocuments({ run }: {
       .finally(() => setLoading(false));
   }, [refresh]);
   useEffect(() => {
-    setClientSignature("");
     setCompanySignature("");
+    setImportedSignature(null);
   }, [selected?.id]);
+
+  const importSignature = () => signatureFileInputRef.current?.click();
+  const readImportedSignature = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    void readImageAsDataUrl(file).then((dataUrl) => {
+      setImportedSignature({ dataUrl });
+    }).catch((error) => toast.error(error instanceof Error ? error.message : "Image invalide."));
+  };
 
   const visible = items.filter((item) => {
     const text = `${item.number} ${item.quoteNumber} ${item.customer.name}`.toLowerCase();
@@ -3396,6 +3404,9 @@ function CommercialDocuments({ run }: {
   };
   const selectedQuote = quotes.find((quote) => String(quote.id) === quoteId);
   const availablePayments = payments.filter((payment) => payment.quoteId === Number(quoteId));
+  const amountPaidForQuote = (id: string | number) => payments
+    .filter((payment) => payment.quoteId === Number(id))
+    .reduce((total, payment) => total + Number(payment.amount || 0), 0);
   const validDetails = type === "contract"
     ? Boolean(String(details.clientSignatory || "").trim() && String(details.companySignatory || "").trim() &&
       Number(details.depositAmount || 0) <= (selectedQuote?.totals.total || 0))
@@ -3444,6 +3455,11 @@ function CommercialDocuments({ run }: {
     setSelected(await api<CommercialDocument>(`/admin/commercial-documents/${id}`));
     await refresh();
   };
+  const openDocument = (item: CommercialDocument) => {
+    void api<CommercialDocument>(`/admin/commercial-documents/${item.id}`)
+      .then(setSelected)
+      .catch((reason: unknown) => toast.error(reason instanceof Error ? reason.message : "Impossible d'ouvrir le document."));
+  };
   const finalize = async (item: CommercialDocument) => {
     const contract = item.document_type === "contract";
     if (item.document_type === "reception" && hasUnassessedReceptionItems(item)) {
@@ -3460,36 +3476,24 @@ function CommercialDocuments({ run }: {
     await run(async () => { await refreshSelected((await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/finalize`, { method: "POST" })).id); },
       contract ? "Contrat figé et en attente de signature." : "Document émis.");
   };
-  const recordPartySignature = async (item: CommercialDocument, role: "client" | "company", signature: string) => {
+  const recordCompanySignature = async (item: CommercialDocument, signature: string) => {
     if (!signature) {
       toast.error("Dessinez ou importez une signature, puis confirmez-la avant l’enregistrement.");
       return;
     }
     if (!(await confirm({
-      title: `Enregistrer la signature ${role === "client" ? "du client" : "de l’entreprise"} ?`,
+      title: "Enregistrer la signature de l’entreprise ?",
       message: "La signature manuscrite sera enregistrée avec le nom déclaré, la version du contrat et l’utilisateur administrateur qui l’enregistre. Elle ne vérifie pas l’identité du signataire.",
       confirmLabel: "Confirmer l’enregistrement",
     }))) return;
     await run(async () => {
       await api(`/admin/commercial-documents/${item.id}/record-signature`, {
         method: "POST",
-        body: JSON.stringify({ role, signature }),
+        body: JSON.stringify({ role: "company", signature }),
       });
       await refreshSelected(item.id);
-      if (role === "client") setClientSignature("");
-      else setCompanySignature("");
+      setCompanySignature("");
     }, "Signature enregistrée dans l’historique du contrat.");
-  };
-  const finalizeSignatures = async (item: CommercialDocument) => {
-    if (!(await confirm({
-      title: "Confirmer les deux signatures et archiver le contrat ?",
-      message: "Le PDF final sera généré et archivé avec les signatures manuscrites enregistrées. Aucune signature cryptographique ne sera créée.",
-      confirmLabel: "Confirmer et archiver",
-    }))) return;
-    await run(async () => {
-      await api(`/admin/commercial-documents/${item.id}/finalize-signatures`, { method: "POST" });
-      await refreshSelected(item.id);
-    }, "Contrat signé et PDF final archivé.");
   };
   const createAmendment = async (item: CommercialDocument) => {
     setAmendmentDocument(item);
@@ -3638,6 +3642,13 @@ function CommercialDocuments({ run }: {
   };
 
   return <>
+    <input
+      ref={signatureFileInputRef}
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      className="hidden"
+      onChange={readImportedSignature}
+    />
     <PageTitle eyebrow="GESTION COMMERCIALE" title="Contrats & réceptions"
       note="Documents liés aux devis acceptés, avec historique et versions conservées."
       action={<button onClick={openCreate} className="inline-flex min-h-11 items-center gap-2 bg-[#293b32] px-4 text-sm font-semibold text-white hover:bg-[#354b3f]"><Plus size={16} />Nouveau document</button>} />
@@ -3664,12 +3675,17 @@ function CommercialDocuments({ run }: {
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead className="bg-[#f8f7f3] dark:bg-[#1e261f] text-[11px] uppercase tracking-wider text-[#747971]"><tr><th className="px-4 py-3">Document</th><th className="px-4 py-3">Client / devis</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3">Créé le</th><th className="px-4 py-3">Actions</th></tr></thead>
         <tbody className="divide-y divide-[#efede7] dark:divide-[#262e27]">
-          {visible.map((item) => <tr key={item.id}>
-            <td className="px-4 py-3"><button className="text-left font-semibold hover:underline" onClick={() => void api<CommercialDocument>(`/admin/commercial-documents/${item.id}`).then(setSelected)}>{item.number}</button><p className="mt-1 text-xs text-[#85877f]">{item.typeLabel}</p></td>
+          {visible.map((item) => <tr key={item.id} tabIndex={0} aria-label={`Ouvrir ${item.typeLabel} ${item.number}`} onClick={() => openDocument(item)} onKeyDown={(event) => {
+            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              openDocument(item);
+            }
+          }} className="cursor-pointer hover:bg-[#f8f7f3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#293b32] dark:hover:bg-[#1e261f]">
+            <td className="px-4 py-3"><button className="text-left font-semibold hover:underline" onClick={(event) => { event.stopPropagation(); openDocument(item); }}>{item.number}</button><p className="mt-1 text-xs text-[#85877f]">{item.typeLabel}</p></td>
             <td className="px-4 py-3">{item.customer.name}<p className="mt-1 text-xs text-[#85877f]">Devis {item.quoteNumber}</p></td>
             <td className="px-4 py-3"><Status status={commercialDocumentStatusLabels[item.status]} />{item.archived_at && <p className="mt-1 text-[11px] text-[#85877f]">Archivé le {new Date(item.archived_at).toLocaleDateString("fr-FR")}</p>}</td>
             <td className="px-4 py-3 text-xs">{new Date(item.created_at).toLocaleDateString("fr-FR")}</td>
-            <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5">
+            <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}><div className="flex flex-wrap gap-1.5">
               <button aria-label={`Aperçu ${item.number}`} onClick={() => void preview(item)} className="border px-2 py-2 text-xs"><Eye size={14} /></button>
               <button aria-label={`Télécharger ${item.number}`} onClick={() => void download(item)} className="border px-2 py-2 text-xs"><Download size={14} /></button>
               <button aria-label={`Imprimer ${item.number}`} onClick={() => print(item)} className="border px-2 py-2 text-xs"><Printer size={14} /></button>
@@ -3698,7 +3714,16 @@ function CommercialDocuments({ run }: {
         </div>
         {createStep === 0 && <div className="space-y-4">
           <label className="block text-sm font-medium">Type de document
-            <select value={type} onChange={(event) => { const next = event.target.value as CommercialDocument["document_type"]; setType(next); setDetails(emptyCommercialDocumentDetails(next)); setPaymentId(""); setReceptionItems(next === "reception" ? emptyReceptionAssessments(selectedQuote) : []); setAffectedItems([]); }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+            <select value={type} onChange={(event) => {
+              const next = event.target.value as CommercialDocument["document_type"];
+              setType(next);
+              const nextDetails = emptyCommercialDocumentDetails(next);
+              if (next === "contract" && quoteId) nextDetails.depositAmount = amountPaidForQuote(quoteId);
+              setDetails(nextDetails);
+              setPaymentId("");
+              setReceptionItems(next === "reception" ? emptyReceptionAssessments(selectedQuote) : []);
+              setAffectedItems([]);
+            }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
           </label>
           <label className="block text-sm font-medium">Devis accepté
             <select value={quoteId} onChange={(event) => {
@@ -3708,7 +3733,11 @@ function CommercialDocuments({ run }: {
               const quote = quotes.find((item) => String(item.id) === nextId);
               setReceptionItems(type === "reception" ? emptyReceptionAssessments(quote) : []);
               setAffectedItems([]);
-              if (quote) setDetails((current) => ({ ...current, clientSignatory: current.clientSignatory || quote.customer.name }));
+              if (quote) setDetails((current) => ({
+                ...current,
+                clientSignatory: current.clientSignatory || quote.customer.name,
+                ...(type === "contract" ? { depositAmount: amountPaidForQuote(nextId) } : {}),
+              }));
             }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
               <option value="">Choisir un devis accepté</option>{quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {formatCurrency(quote.totals.total)}</option>)}
             </select>
@@ -3735,6 +3764,7 @@ function CommercialDocuments({ run }: {
           }))} />}
           {type === "contract" && selectedQuote && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#e8e5de] bg-white px-4 py-3 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]"><span>Solde prévisionnel</span><strong>{formatCurrency(Math.max(0, selectedQuote.totals.total - Number(details.depositAmount || 0)))}</strong></div>}
           <CommercialDetailsFields type={type} details={details} onChange={(key, value) => setDetails((current) => ({ ...current, [key]: value }))} />
+          {type === "contract" && selectedQuote && <p className="-mt-2 text-xs text-[#73786f]">Acompte prérempli avec les paiements déjà enregistrés sur les factures de ce devis : {formatCurrency(amountPaidForQuote(selectedQuote.id))}.</p>}
           <label className="block text-sm font-medium">Observations complémentaires
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1.5 min-h-20 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
           </label>
@@ -3801,31 +3831,36 @@ function CommercialDocuments({ run }: {
           </div>}
           {selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.archived_at && <section className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
-              <div><h3 className="text-sm font-semibold">Parcours de signature · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">Le contrat est figé. Prévisualisez-le avant de recueillir séparément les deux signatures.</p></div>
+              <div><h3 className="text-sm font-semibold">Signature de l’entreprise · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">Le contrat est figé. La signature du client sera recueillie plus tard, sur téléphone ou sur la copie imprimée.</p></div>
               <button onClick={() => void preview(selected)} className="inline-flex min-h-9 items-center gap-2 border px-3 text-xs"><Eye size={14} />Prévisualiser le contrat</button>
             </div>
             <div className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-[#271f15] dark:text-amber-200">
-              Les signatures manuscrites seront enregistrées avec leur date et le compte administrateur. Aucune signature cryptographique ne sera créée.
+              L’application recueille uniquement la signature du représentant de l’entreprise. Le contrat restera « En attente de signature » pendant que le client signe à l’extérieur de l’application.
             </div>
-            {(["client", "company"] as const).map((role) => {
-              const record = selected.signatureRecords?.find((signature) => signature.role === role);
-              const signerName = role === "client" ? String(selected.details.clientSignatory || "") : String(selected.details.companySignatory || "");
-              const signatureValue = role === "client" ? clientSignature : companySignature;
-              return <div key={role} className="space-y-2">
-                {record
-                  ? <div className="flex flex-wrap items-center justify-between gap-2 border border-[#c6d1c7] bg-white p-3 text-sm dark:bg-[#1b221c]">
-                    <span><b>{record.role_label} :</b> {record.signer_name}<span className="mt-1 block text-xs text-[#73786f]">Signature enregistrée le {new Date(record.recorded_at).toLocaleString("fr-FR")} · Version {record.contract_version} · SHA-256 {record.signature_sha256.slice(0, 16)}…</span></span>
-                    <BadgeCheck size={18} className="text-emerald-700" />
-                  </div>
-                  : <>
-                    <SignatureCapture key={`${selected.id}-${role}`} role={role} signerName={signerName} signature={signatureValue} onChange={role === "client" ? setClientSignature : setCompanySignature} />
-                    <button disabled={!signatureValue} onClick={() => void recordPartySignature(selected, role, signatureValue)} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">
-                      Enregistrer la signature {role === "client" ? "du client" : "de l’entreprise"}
-                    </button>
-                  </>}
+            {selected.signatureRecords?.some((signature) => signature.role === "client") && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#c6d1c7] bg-white p-3 text-sm dark:bg-[#1b221c]">
+              <span><b>Signature client déjà enregistrée :</b> {selected.signatureRecords.find((signature) => signature.role === "client")?.signer_name}<span className="mt-1 block text-xs text-[#73786f]">Cette signature historique est conservée.</span></span>
+              <BadgeCheck size={18} className="text-emerald-700" />
+            </div>}
+            {(() => {
+              const companyRecord = selected.signatureRecords?.find((signature) => signature.role === "company");
+              if (companyRecord) return <div className="flex flex-wrap items-center justify-between gap-2 border border-[#c6d1c7] bg-white p-3 text-sm dark:bg-[#1b221c]">
+                <span><b>{companyRecord.role_label} :</b> {companyRecord.signer_name}<span className="mt-1 block text-xs text-[#73786f]">Signature enregistrée le {new Date(companyRecord.recorded_at).toLocaleString("fr-FR")} · Version {companyRecord.contract_version} · SHA-256 {companyRecord.signature_sha256.slice(0, 16)}…</span></span>
+                <BadgeCheck size={18} className="text-emerald-700" />
               </div>;
-            })}
-            {selected.signatureRecords?.some((signature) => signature.role === "client") && selected.signatureRecords?.some((signature) => signature.role === "company") && <button onClick={() => void finalizeSignatures(selected)} className="min-h-11 w-full bg-[#293b32] px-4 text-sm font-semibold text-white">Confirmer les deux signatures et générer le PDF final</button>}
+              return <div className="space-y-2">
+                <SignatureCapture
+                  key={`${selected.id}-company`}
+                  signerName={String(selected.details.companySignatory || "")}
+                  signature={companySignature}
+                  onChange={setCompanySignature}
+                  importedImage={importedSignature}
+                  onImport={importSignature}
+                />
+                <button disabled={!companySignature} onClick={() => void recordCompanySignature(selected, companySignature)} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">
+                  Enregistrer la signature de l’entreprise
+                </button>
+              </div>;
+            })()}
             <p className="text-[11px] leading-relaxed text-[#73786f]">Les signatures dessinées/importées et les noms sont déclaratifs : leur enregistrement ne vérifie pas l’identité ni le consentement.</p>
           </section>}
           {selected.document_type === "reception" && !selected.archived_at && <section className="space-y-3 border border-[#e8e5de] p-4 dark:border-[#2b342c]">
@@ -4394,6 +4429,9 @@ function SettingsForm({
 }) {
   const [values, setValues] = useState<Record<string, string | number | boolean>>({});
   const [loading, setLoading] = useState(true);
+  const [signatureDrawing, setSignatureDrawing] = useState("");
+  const [signatureImport, setSignatureImport] = useState<{ dataUrl: string } | null>(null);
+  const signatureInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     api<Record<string, string | number | boolean>>(`/admin/settings/${kind}`)
       .then(setValues)
@@ -4496,6 +4534,7 @@ function SettingsForm({
     whatsapp: "WhatsApp",
     manager: "Responsable",
     managerRole: "Fonction",
+    signature: "Signature de l’entreprise",
     quotePrefix: "Préfixe des devis",
     invoicePrefix: "Préfixe des factures",
     quoteValidityDays: "Validité des devis (jours)",
@@ -4525,7 +4564,7 @@ function SettingsForm({
         method: "POST",
         body: form,
       });
-      const next = { ...values, [field]: result.filename, ...(field === "signatureStamp" ? { signature: "", stamp: "" } : {}) };
+      const next = { ...values, [field]: result.filename };
       await api("/admin/settings/company", {
         method: "PUT",
         body: JSON.stringify(next),
@@ -4533,13 +4572,37 @@ function SettingsForm({
       setValues(next);
     }, `${labels[field]} enregistré.`);
   };
-  const removeVisual = async (field: "logo" | "signatureStamp") => {
+  const importSignatureFile = (file?: File) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setSignatureImport({ dataUrl: reader.result });
+      else toast.error("Impossible de lire l’image de signature.");
+    };
+    reader.onerror = () => toast.error("Impossible de lire l’image de signature.");
+    reader.readAsDataURL(file);
+  };
+  const saveSignatureDrawing = async () => {
+    if (!signatureDrawing) {
+      toast.error("Dessinez ou importez une signature, puis confirmez-la.");
+      return;
+    }
+    await run(async () => {
+      const blob = await fetch(signatureDrawing).then((response) => response.blob());
+      const form = new FormData();
+      form.append("file", new File([blob], "signature-entreprise.png", { type: "image/png" }));
+      const result = await api<{ filename: string }>("/admin/media", { method: "POST", body: form });
+      const next = { ...values, signature: result.filename };
+      await api("/admin/settings/company", { method: "PUT", body: JSON.stringify(next) });
+      setValues(next);
+    }, "Signature de l’entreprise enregistrée.");
+  };
+  const removeVisual = async (field: "logo" | "signature" | "signatureStamp") => {
     await run(async () => {
       const company = await api<Record<string, string | number | boolean>>("/admin/settings/company");
       const next = {
         ...company,
         [field]: "",
-        ...(field === "signatureStamp" ? { signature: "", stamp: "" } : {}),
       };
       await api("/admin/settings/company", {
         method: "PUT",
@@ -4548,7 +4611,6 @@ function SettingsForm({
       setValues((current) => ({
         ...current,
         [field]: "",
-        ...(field === "signatureStamp" ? { signature: "", stamp: "" } : {}),
       }));
     }, `${labels[field]} retiré.`);
   };
@@ -4752,13 +4814,14 @@ function SettingsForm({
             <div className="mb-5">
               <h3 className="text-sm font-semibold">Identité visuelle</h3>
               <p className="mt-1 text-xs text-[#85877f] dark:text-[#96a094]">
-                La signature et le cachet sont fournis ensemble dans une seule image utilisée sur les PDF.
+                Enregistrez une signature réutilisable pour les devis et les factures. Le visuel historique « Signature et cachet » reste disponible.
               </p>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               {(
                 [
                   ["logo", "Logo principal"],
+                  ["signature", "Signature manuscrite de l’entreprise"],
                   ["signatureStamp", "Signature et cachet"],
                 ] as const
               ).map(([field, label]) => (
@@ -4800,6 +4863,29 @@ function SettingsForm({
                   )}
                 </div>
               ))}
+            </div>
+            <div className="mt-5 space-y-3">
+              <SignatureCapture
+                signerName={typeof values.manager === "string" ? values.manager : ""}
+                signature=""
+                onChange={setSignatureDrawing}
+                importedImage={signatureImport}
+                onImport={() => signatureInputRef.current?.click()}
+              />
+              <input
+                ref={signatureInputRef}
+                className="sr-only"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(event) => {
+                  importSignatureFile(event.currentTarget.files?.[0]);
+                  event.currentTarget.value = "";
+                }}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[#73786f]">La signature enregistrée sera réutilisée lors de chaque génération de PDF de devis ou facture. Elle ne vérifie pas l’identité du signataire.</p>
+                <button type="button" disabled={busy || !signatureDrawing} onClick={() => void saveSignatureDrawing()} className="min-h-11 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Enregistrer la signature</button>
+              </div>
             </div>
           </section>
         )}

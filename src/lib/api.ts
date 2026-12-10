@@ -82,5 +82,6 @@ export async function api<T>(
 }
 
 export function formatCurrency(value: number) {
-  return `${new Intl.NumberFormat("fr-FR").format(value)} FCFA`;
+  const formatted = new Intl.NumberFormat("fr-FR").format(value).replace(/[/\u202f\u00a0]+/g, " ");
+  return `${formatted} FCFA`;
 }
