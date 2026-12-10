@@ -2906,14 +2906,6 @@ type CommercialDocument = {
   created_at: string;
   signed_at?: string | null;
   signed_by_name?: string | null;
-  signedEvidence?: {
-    snapshotSha256?: string;
-    clientSignatureCaptured?: boolean;
-    companySignatureCaptured?: boolean;
-    cryptographicProofAvailable?: boolean;
-    pdfSha256?: string;
-    proofVersion?: number;
-  };
   signatureRecords?: Array<{
     id: number | string;
     role: "client" | "company";
@@ -2942,20 +2934,6 @@ type CommercialDocument = {
   archived_at?: string | null;
   archived_by?: number | null;
 };
-type SignatureVerification = {
-  valid: boolean;
-  cryptographicProofAvailable: boolean;
-  pdfValid: boolean | null;
-  documentModified: boolean | null;
-  reason: string;
-  algorithm: string | null;
-  version: number | null;
-  recordedAt: string | null;
-  documentNumber: string;
-  signers: Array<{ role: string; signer_name: string; role_label: string; contract_version: number; recorded_at: string; recorded_by_name?: string }>;
-  pdfSha256?: string | null;
-};
-
 const commercialDocumentTypeLabels: Record<CommercialDocument["document_type"], string> = {
   contract: "Contrat",
   payment: "Reçu de paiement",
@@ -3299,12 +3277,6 @@ function SignatureCapture({
   const confirmSignature = () => {
     if (draftImage) onChange(draftImage);
   };
-  useEffect(() => {
-    if (signature) return;
-    setDraftImage("");
-    const canvas = canvasRef.current;
-    canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
-  }, [signature]);
   return <section className="space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><h3 className="text-sm font-semibold">Signature {role === "client" ? "du client" : "du représentant de l’entreprise"}</h3><p className="mt-1 text-xs text-[#73786f]">{signerName || "Nom du signataire non renseigné"} · à dessiner au doigt, à la souris ou au stylet</p></div>
@@ -3379,10 +3351,6 @@ function CommercialDocuments({ run }: {
   const [reservationFollowUpAt, setReservationFollowUpAt] = useState("");
   const [clientSignature, setClientSignature] = useState("");
   const [companySignature, setCompanySignature] = useState("");
-  const [signatureKeyAvailable, setSignatureKeyAvailable] = useState(false);
-  const verificationQrValue = useRef(new URLSearchParams(window.location.search).get("verify"));
-  const [verificationInput, setVerificationInput] = useState(verificationQrValue.current || "");
-  const [verificationResult, setVerificationResult] = useState<SignatureVerification | null>(null);
   const [amendmentOpen, setAmendmentOpen] = useState(false);
   const [amendmentReason, setAmendmentReason] = useState("");
   const [amendmentDocument, setAmendmentDocument] = useState<CommercialDocument | null>(null);
@@ -3390,15 +3358,13 @@ function CommercialDocuments({ run }: {
   const [details, setDetails] = useState<CommercialDocumentDetails>(() => emptyCommercialDocumentDetails("contract"));
   const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string } | null>(null);
   const refresh = useCallback(async () => {
-    const [documents, options, verificationKey] = await Promise.all([
+    const [documents, options] = await Promise.all([
       api<CommercialDocument[]>(`/admin/commercial-documents?archived=${archiveView}`),
       api<{ quotes: Quote[]; payments: typeof payments }>("/admin/commercial-documents/options"),
-      api<{ available: boolean }>("/admin/commercial-documents/verification-key"),
     ]);
     setItems(documents);
     setQuotes(options.quotes);
     setPayments(options.payments);
-    setSignatureKeyAvailable(verificationKey.available);
   }, [archiveView]);
   useEffect(() => {
     void refresh().catch((error) => toast.error(error instanceof Error ? error.message : "Documents indisponibles."))
@@ -3517,7 +3483,7 @@ function CommercialDocuments({ run }: {
   const finalizeSignatures = async (item: CommercialDocument) => {
     if (!(await confirm({
       title: "Confirmer les deux signatures et archiver le contrat ?",
-      message: "Le PDF final sera généré et archivé. Son empreinte sera liée à la preuve Ed25519 si la clé serveur est configurée. Cette vérification protège l’intégrité, pas l’identité ni le consentement.",
+      message: "Le PDF final sera généré et archivé avec les signatures manuscrites enregistrées. Aucune signature cryptographique ne sera créée.",
       confirmLabel: "Confirmer et archiver",
     }))) return;
     await run(async () => {
@@ -3665,32 +3631,6 @@ function CommercialDocuments({ run }: {
       else toast.error("Intégrité invalide", { description: result.reason });
     });
   };
-  const verifySignature = async (item: CommercialDocument) => {
-    await run(async () => {
-      const result = await api<SignatureVerification>(`/admin/commercial-documents/${item.id}/verify-signature`);
-      setVerificationResult(result);
-      if (result.valid) toast.success("Preuve et PDF vérifiés", { description: result.algorithm || "Ed25519" });
-      else toast.error(result.cryptographicProofAvailable ? "Vérification invalide ou incomplète" : "Preuve cryptographique indisponible", {
-        description: result.reason === "signature_key_not_configured" ? "Aucune preuve Ed25519 enregistrée pour ce contrat." : result.reason,
-      });
-    });
-  };
-  const verifyByNumber = useCallback(async (input = verificationInput) => {
-    const number = input.match(/CTR-\d{4}-\d{4}/i)?.[0] || input.trim();
-    if (!number) return;
-    await run(async () => {
-      const result = await api<SignatureVerification>(`/admin/commercial-documents/verify/${encodeURIComponent(number)}`);
-      setVerificationResult(result);
-      if (result.valid) toast.success("Preuve et PDF vérifiés.");
-      else toast.error("Preuve cryptographique absente, invalide ou incomplète.", { description: result.reason });
-    });
-  }, [run, verificationInput]);
-  useEffect(() => {
-    if (loading || !verificationQrValue.current) return;
-    const qrValue = verificationQrValue.current;
-    verificationQrValue.current = null;
-    void verifyByNumber(qrValue);
-  }, [loading, verifyByNumber]);
   const selectedQuoteDetails = selected?.snapshot?.quote;
   const closePdfPreview = () => {
     if (pdfPreview) URL.revokeObjectURL(pdfPreview.url);
@@ -3720,35 +3660,6 @@ function CommercialDocuments({ run }: {
         </section>
       ))}
     </div>
-    <section className="mb-4 space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="text-sm font-semibold">Vérifier un contrat</h2><p className="mt-1 text-xs text-[#73786f]">Saisissez le numéro ou collez le contenu lu depuis un QR code.</p></div>
-        <span className={`border px-2 py-1 text-xs ${signatureKeyAvailable ? "border-[#c6d1c7] text-[#293b32]" : "border-[#dedbd3] text-[#73786f]"}`}>
-          {signatureKeyAvailable ? "Clé publique Ed25519 disponible" : "Preuve cryptographique indisponible"}
-        </span>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <input value={verificationInput} onChange={(event) => setVerificationInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void verifyByNumber(); }} placeholder="CTR-2026-0001 ou lien de vérification" className="min-h-10 min-w-0 flex-1 border border-[#dedbd3] px-3 text-sm dark:border-[#333d34] dark:bg-[#171d18]" />
-        <button onClick={() => void verifyByNumber()} disabled={!verificationInput.trim()} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Vérifier</button>
-      </div>
-      {verificationResult && <div className="space-y-2 border-t pt-3 text-sm">
-        <p className={`font-semibold ${verificationResult.valid ? "text-emerald-700" : "text-amber-700 dark:text-amber-300"}`}>
-          {verificationResult.valid ? "Preuve cryptographique valide et PDF conforme"
-            : !verificationResult.cryptographicProofAvailable ? "Signature manuscrite enregistrée sans preuve cryptographique"
-              : verificationResult.documentModified ? "Document modifié ou différent de la version signée"
-                : verificationResult.pdfValid === false ? "Empreinte du PDF invalide"
-                  : "Preuve cryptographique invalide ou vérification impossible"}
-        </p>
-        <div className="grid gap-2 text-xs sm:grid-cols-2">
-          <p><b>Contrat :</b> {verificationResult.documentNumber}</p>
-          <p><b>Version vérifiée :</b> {verificationResult.version ?? "Historique"}</p>
-          <p><b>Date d’enregistrement :</b> {verificationResult.recordedAt ? new Date(verificationResult.recordedAt).toLocaleString("fr-FR") : "—"}</p>
-          <p><b>Empreinte PDF :</b> {verificationResult.pdfValid === null ? "Non liée par l’ancienne preuve" : verificationResult.pdfValid ? "Correspondante" : "Non correspondante"}</p>
-        </div>
-        {verificationResult.signers.map((signer) => <p key={`${signer.role}-${signer.contract_version}`} className="text-xs">{signer.role_label} : {signer.signer_name} · {new Date(signer.recorded_at).toLocaleString("fr-FR")}</p>)}
-        <p className="text-[11px] leading-relaxed text-[#73786f]">La vérification cryptographique porte sur l’intégrité des données; elle ne prouve pas l’identité ni le consentement des signataires.</p>
-      </div>}
-    </section>
     <div className="overflow-x-auto border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c]">
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead className="bg-[#f8f7f3] dark:bg-[#1e261f] text-[11px] uppercase tracking-wider text-[#747971]"><tr><th className="px-4 py-3">Document</th><th className="px-4 py-3">Client / devis</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3">Créé le</th><th className="px-4 py-3">Actions</th></tr></thead>
@@ -3893,10 +3804,8 @@ function CommercialDocuments({ run }: {
               <div><h3 className="text-sm font-semibold">Parcours de signature · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">Le contrat est figé. Prévisualisez-le avant de recueillir séparément les deux signatures.</p></div>
               <button onClick={() => void preview(selected)} className="inline-flex min-h-9 items-center gap-2 border px-3 text-xs"><Eye size={14} />Prévisualiser le contrat</button>
             </div>
-            <div className={`border p-3 text-xs ${signatureKeyAvailable ? "border-[#c6d1c7] bg-[#f7faf6] text-[#293b32] dark:bg-[#1b221c]" : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-[#271f15] dark:text-amber-200"}`}>
-              {signatureKeyAvailable
-                ? "Preuve Ed25519 activée : l’empreinte couvrira le contrat, les signatures et le PDF final archivé."
-                : "Preuve Ed25519 indisponible : les signatures seront conservées manuellement, sans preuve cryptographique."}
+            <div className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-[#271f15] dark:text-amber-200">
+              Les signatures manuscrites seront enregistrées avec leur date et le compte administrateur. Aucune signature cryptographique ne sera créée.
             </div>
             {(["client", "company"] as const).map((role) => {
               const record = selected.signatureRecords?.find((signature) => signature.role === role);
@@ -3909,7 +3818,7 @@ function CommercialDocuments({ run }: {
                     <BadgeCheck size={18} className="text-emerald-700" />
                   </div>
                   : <>
-                    <SignatureCapture role={role} signerName={signerName} signature={signatureValue} onChange={role === "client" ? setClientSignature : setCompanySignature} />
+                    <SignatureCapture key={`${selected.id}-${role}`} role={role} signerName={signerName} signature={signatureValue} onChange={role === "client" ? setClientSignature : setCompanySignature} />
                     <button disabled={!signatureValue} onClick={() => void recordPartySignature(selected, role, signatureValue)} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">
                       Enregistrer la signature {role === "client" ? "du client" : "de l’entreprise"}
                     </button>
@@ -3917,7 +3826,7 @@ function CommercialDocuments({ run }: {
               </div>;
             })}
             {selected.signatureRecords?.some((signature) => signature.role === "client") && selected.signatureRecords?.some((signature) => signature.role === "company") && <button onClick={() => void finalizeSignatures(selected)} className="min-h-11 w-full bg-[#293b32] px-4 text-sm font-semibold text-white">Confirmer les deux signatures et générer le PDF final</button>}
-            <p className="text-[11px] leading-relaxed text-[#73786f]">Les signatures dessinées/importées et les noms sont déclaratifs : leur enregistrement ne vérifie pas l’identité ni le consentement. La preuve cryptographique atteste l’intégrité uniquement, pas une signature qualifiée.</p>
+            <p className="text-[11px] leading-relaxed text-[#73786f]">Les signatures dessinées/importées et les noms sont déclaratifs : leur enregistrement ne vérifie pas l’identité ni le consentement.</p>
           </section>}
           {selected.document_type === "reception" && !selected.archived_at && <section className="space-y-3 border border-[#e8e5de] p-4 dark:border-[#2b342c]">
             <h3 className="text-sm font-semibold">Réserves et corrections</h3>
@@ -3950,7 +3859,6 @@ function CommercialDocuments({ run }: {
           </section>}
           {selected.status === "signed" && !selected.archived_at && <button onClick={() => void createAmendment(selected)} className="min-h-10 border px-4 text-sm">Créer un avenant</button>}
           {selected.document_type === "contract" && selected.status === "signed" && <button onClick={() => void download(selected)} className="inline-flex min-h-10 items-center gap-2 border border-[#c6d1c7] px-4 text-sm"><Download size={15} />Télécharger le PDF final archivé</button>}
-          {selected.status === "signed" && <button onClick={() => void verifySignature(selected)} className="min-h-10 border px-4 text-sm">Vérifier la signature cryptographique</button>}
           {selected.status !== "cancelled" && !selected.archived_at && <button onClick={() => void cancelDocument(selected)} className="min-h-10 border px-4 text-sm">Annuler le document</button>}
           {selected.archived_at
             ? <>
