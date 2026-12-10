@@ -3,8 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { SearchableSelect } from "@/components/SearchableSelect";
 
 describe("SearchableSelect", () => {
-  it("filters options as the user types and preserves the native selection event", () => {
-    const onChange = vi.fn();
+  it("filters from the select control and sends the selected value through its change event", () => {
+    let selectedValue = "";
+    const onChange = vi.fn((event: { target: { value: string } }) => {
+      selectedValue = event.target.value;
+    });
     render(
       <label>
         Client
@@ -16,12 +19,16 @@ describe("SearchableSelect", () => {
       </label>,
     );
 
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Awa" } });
+    const select = screen.getByRole("combobox", { name: "Client" });
+    fireEvent.focus(select);
+    fireEvent.change(select, { target: { value: "Awa" } });
 
     expect(screen.getByRole("option", { name: "Awa Ndiaye · FAC-001" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Moussa Diop · FAC-002" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("option", { name: "Awa Ndiaye · FAC-001" }));
     expect(onChange).toHaveBeenCalledOnce();
+    expect(selectedValue).toBe("1");
   });
 });
