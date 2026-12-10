@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Upload, X } from "lucide-react";
 import { api, apiUrl } from "@/lib/api";
+import { OptionalLabel } from "@/components/FormHelpers";
 
 export type MediaAsset = { id: number; filename: string; mimeType: string };
 
@@ -16,6 +17,7 @@ type Props = {
   onChange: (ids: number[]) => void;
   onUploaded: (uploaded: MediaAsset[]) => void;
   multiple?: boolean;
+  optional?: boolean;
   kind?: "image" | "video" | "any";
   hint?: string;
 };
@@ -27,6 +29,7 @@ export default function MediaUploadField({
   onChange,
   onUploaded,
   multiple = false,
+  optional = false,
   kind = "any",
   hint,
 }: Props) {
@@ -60,7 +63,7 @@ export default function MediaUploadField({
 
   return (
     <div>
-      <p className="text-xs font-medium">{label}</p>
+      <p className="text-xs font-medium">{optional ? <OptionalLabel>{label}</OptionalLabel> : label}</p>
       {hint && <p className="mt-1 text-[11px] font-normal text-[#85877f] dark:text-[#96a094]">{hint}</p>}
 
       {selected.length > 0 && (

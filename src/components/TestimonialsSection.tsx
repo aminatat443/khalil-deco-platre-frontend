@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, ChevronUp, MessageSquareQuote, Star } from "lucide-react";
 import { toast } from "sonner";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { OptionalLabel, StickyFormActions } from "@/components/FormHelpers";
 
 type Review = { name: string; rating: number; comment: string; createdAt: string; ceilingTypeName?: string; realizationTitle?: string };
 type CeilingTypeOption = { key: string; name: string; calculation: string };
@@ -159,19 +161,21 @@ const TestimonialsSection = () => {
                 </button>
               ))}</div>
             </fieldset>
-            <label className="block text-sm font-medium text-foreground">Commentaire (facultatif)
+            <label className="block text-sm font-medium text-foreground"><OptionalLabel>Commentaire</OptionalLabel>
               <textarea maxLength={2000} rows={4} value={comment} onChange={(event) => setComment(event.target.value)} className="mt-1.5 w-full border border-border bg-background px-3 py-3 text-sm" />
             </label>
-            <label className="block text-sm font-medium text-foreground">Type de plafond concerné (facultatif)
-              <select value={ceilingTypeKey} onChange={(event) => setCeilingTypeKey(event.target.value)} className="mt-1.5 w-full border border-border bg-background px-3 py-3 text-sm">
+            <label className="block text-sm font-medium text-foreground"><OptionalLabel>Type de plafond concerné</OptionalLabel>
+              <SearchableSelect value={ceilingTypeKey} onChange={(event) => setCeilingTypeKey(event.target.value)} className="mt-1.5 w-full border border-border bg-background px-3 py-3 text-sm">
                 <option value="">Aucun type sélectionné</option>
                 {ceilingTypes.map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-            <button type="submit" disabled={busy} className="min-h-11 w-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+            <StickyFormActions className="px-0">
+              <button type="submit" disabled={busy} className="min-h-11 w-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
               {busy ? "Envoi…" : "Envoyer mon avis"}
-            </button>
+              </button>
+            </StickyFormActions>
           </form>
         </DialogContent>
       </Dialog>

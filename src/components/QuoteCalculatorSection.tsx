@@ -19,6 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +30,7 @@ import {
 import { api, formatCurrency } from "@/lib/api";
 import { normalizeWhatsapp, whatsappSiteMessageUrl } from "@/lib/phone";
 import NumericInput from "@/components/NumericInput";
+import { OptionalLabel } from "@/components/FormHelpers";
 
 type Space = { id: string; name: string; type: string; area: number | ""; ceilingTypeKey: string; bathroom?: Space };
 type Apartment = { id: string; name: string; rooms: Space[] };
@@ -408,9 +410,9 @@ export default function QuoteCalculatorSection() {
                           <>
                           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <label className="text-xs font-medium text-[#6c7169]">Type de pièce
-                              <select className={inputClass} value={room.type} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, type: event.target.value, name: event.target.value === "Autre" ? "" : `${event.target.value} ${apartment.rooms.filter((entry) => entry.type === event.target.value).length + 1}` }))}>
+                              <SearchableSelect className={inputClass} value={room.type} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, type: event.target.value, name: event.target.value === "Autre" ? "" : `${event.target.value} ${apartment.rooms.filter((entry) => entry.type === event.target.value).length + 1}` }))}>
                                 {roomTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-                              </select>
+                              </SearchableSelect>
                             </label>
                             <label className="text-xs font-medium text-[#6c7169]">Nom de la pièce
                               <input className={inputClass} value={room.name} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, name: event.target.value }))} required />
@@ -419,12 +421,12 @@ export default function QuoteCalculatorSection() {
                               <NumericInput className={inputClass} min="0.1" step="0.1" value={room.area} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, area: event.target.value === "" ? "" : Number(event.target.value) }))} required />
                             </label>
                             <label className="text-xs font-medium text-[#6c7169]">Type de plafond de cette pièce *
-                              <select className={inputClass} value={room.ceilingTypeKey} onChange={(event) => {
+                              <SearchableSelect className={inputClass} value={room.ceilingTypeKey} onChange={(event) => {
                                 if (ceiling.modelId !== null) deselectModel();
                                 updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, ceilingTypeKey: event.target.value }));
                               }} required>
                                 {areaPrices.map((price) => <option key={price.key} value={price.key}>{price.name} · {formatCurrency(price.rate)}/m²</option>)}
-                              </select>
+                              </SearchableSelect>
                             </label>
                           </div>
                           {apartment.rooms.length > 1 && <button type="button" onClick={() => updateApartment(floor.id, apartment.id, (current) => ({ ...current, rooms: current.rooms.filter((entry) => entry.id !== room.id) }))} aria-label={`Supprimer ${room.name}`} className="mt-2 p-2 text-xs text-[#8c6960]"><Trash2 size={14} /> Supprimer la pièce</button>}
@@ -451,12 +453,12 @@ export default function QuoteCalculatorSection() {
                                 <NumericInput className={inputClass} min="0.1" step="0.1" value={room.bathroom.area} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, bathroom: current.bathroom ? { ...current.bathroom, area: event.target.value === "" ? "" : Number(event.target.value) } : undefined }))} required />
                               </label>
                               <label className="text-xs font-medium text-[#6c7169]">Type de plafond de cette salle de bain *
-                                <select className={inputClass} value={room.bathroom.ceilingTypeKey} onChange={(event) => {
+                                <SearchableSelect className={inputClass} value={room.bathroom.ceilingTypeKey} onChange={(event) => {
                                   if (ceiling.modelId !== null) deselectModel();
                                   updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, bathroom: current.bathroom ? { ...current.bathroom, ceilingTypeKey: event.target.value } : undefined }));
                                 }} required>
                                   {areaPrices.map((price) => <option key={price.key} value={price.key}>{price.name} · {formatCurrency(price.rate)}/m²</option>)}
-                                </select>
+                                </SearchableSelect>
                               </label>
                             </div>
                           )}
@@ -575,10 +577,10 @@ export default function QuoteCalculatorSection() {
                       {price.key === "transport" && Boolean(extras.transport) && (
                         <>
                           <label className="block text-xs font-medium text-[#6c7169]">Zone de déplacement
-                            <select className={inputClass} value={transportZone} onChange={(event) => setTransportZone(event.target.value as "dakar" | "hors_dakar")}>
+                            <SearchableSelect className={inputClass} value={transportZone} onChange={(event) => setTransportZone(event.target.value as "dakar" | "hors_dakar")}>
                               <option value="dakar">Dakar · {formatCurrency(price.rate)}</option>
                               <option value="hors_dakar">Hors Dakar · à discuter</option>
-                            </select>
+                            </SearchableSelect>
                           </label>
                           {transportZone === "hors_dakar" && <p className="text-xs text-[#815d3e]">Les frais de déplacement hors Dakar sont à discuter et ne sont pas inclus dans le total estimatif.</p>}
                         </>
@@ -664,7 +666,7 @@ export default function QuoteCalculatorSection() {
                   <input className={inputClass} type="tel" required autoComplete="tel" placeholder="Ce numéro sert aussi de téléphone" value={customer.whatsapp} onChange={(event) => setCustomer({ ...customer, whatsapp: event.target.value })} />
                 </label>
                 <label className="text-xs font-medium text-[#6c7169]">
-                  E-mail (facultatif)
+                  <OptionalLabel>E-mail</OptionalLabel>
                   <input className={inputClass} type="email" value={customer.email} onChange={(event) => setCustomer({ ...customer, email: event.target.value })} />
                 </label>
                 <label className="text-xs font-medium text-[#6c7169] sm:col-span-2">
@@ -673,11 +675,11 @@ export default function QuoteCalculatorSection() {
                 </label>
               </div>
               <label className="block text-xs font-medium text-[#6c7169]">
-                Décrivez votre projet (facultatif)
+                <OptionalLabel>Décrivez votre projet</OptionalLabel>
                 <textarea className={`${inputClass} min-h-20`} maxLength={3000} placeholder="Ex. : faux plafond avec bandes LED dans le salon et la salle à manger…" value={description} onChange={(event) => setDescription(event.target.value)} />
               </label>
               {message && <p role="status" className="border border-green-200 bg-green-50 p-3 text-sm text-green-800">{message}</p>}
-              <button disabled={busy} className="flex w-full items-center justify-center gap-2 border border-[#b17d53] px-4 py-3 text-sm font-semibold text-[#815d3e] hover:bg-[#f7f1e9] disabled:opacity-50">
+              <button disabled={busy} className="sticky bottom-0 z-20 flex w-full items-center justify-center gap-2 border border-[#b17d53] bg-white/95 px-4 py-3 text-sm font-semibold text-[#815d3e] shadow-[0_-8px_20px_rgba(30,40,32,0.08)] backdrop-blur hover:bg-[#f7f1e9] disabled:opacity-50">
                 {busy ? "Envoi…" : "Envoyer ma demande de devis"}
                 <ArrowRight size={16} />
               </button>

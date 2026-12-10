@@ -7,6 +7,7 @@ import Admin from "./pages/Admin";
 import NotFound from "./pages/NotFound";
 import PublicQuote from "./pages/PublicQuote";
 import PublicInvoice from "./pages/PublicInvoice";
+import PublicContractSignature from "./pages/PublicContractSignature";
 import HelpWidget from "./components/HelpWidget";
 import { ConfirmProvider } from "./components/confirm-dialog";
 import { useTheme } from "./lib/theme";
@@ -46,6 +47,7 @@ const App = () => {
               <Route path="/admin" element={<Admin />} />
               <Route path="/devis/:number/:token" element={<PublicQuote />} />
               <Route path="/facture/:number/:token" element={<PublicInvoice />} />
+              <Route path="/contrat/signature/:token" element={<PublicContractSignature />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import {
   Activity,
   Archive,
@@ -63,6 +64,7 @@ import { companyDocumentDetails } from "@/lib/company";
 import { buildDocumentFile, documentShareCaption, shareFileWithSheet } from "@/lib/share";
 import { whatsappConversationUrl, whatsappRecipient } from "@/lib/phone";
 import NumericInput from "@/components/NumericInput";
+import { OptionalLabel, StickyFormActions } from "@/components/FormHelpers";
 import { ShareTray } from "@/components/ShareTray";
 import { openShareTray } from "@/lib/shareTray";
 import { adaptChip, setThemeScope, toggleTheme, useTheme } from "@/lib/theme";
@@ -291,13 +293,14 @@ function Field({
     "mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm text-[#29352f] dark:text-[#e9ece6] outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 placeholder:text-[#9ba49c] dark:placeholder:text-[#7d877e]";
   return (
     <label className="block text-sm font-medium text-[#49524c] dark:text-[#ccd3cb]">
-      {label}
+      {required ? label : <OptionalLabel>{label}</OptionalLabel>}
       {multiline ? (
         <textarea
           className={`${common} min-h-24 resize-y`}
           value={value}
           autoComplete={autocomplete}
           onChange={(event) => onChange(event.target.value)}
+          required={required}
         />
       ) : (
         type === "number" ? (
@@ -367,10 +370,10 @@ function PasswordChangeForm({
       <label className="block text-sm font-medium">Nouveau mot de passe<input required type="password" autoComplete="new-password" minLength={12} maxLength={200} className={userInputClass} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /><span className="mt-1 block text-xs font-normal text-[#85877f] dark:text-[#96a094]">12 caractères minimum.</span></label>
       <label className="block text-sm font-medium">Confirmer le nouveau mot de passe<input required type="password" autoComplete="new-password" minLength={12} maxLength={200} className={userInputClass} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
       {error && <p role="alert" className="border border-[#ead6d1] dark:border-[#4a332f] bg-[#fbf3f1] dark:bg-[#2a1d1b] px-3 py-2 text-sm text-[#8a4d43] dark:text-[#e08b7d]">{error}</p>}
-      <div className="flex justify-end gap-2 pt-2">
+      <StickyFormActions className="justify-end px-0">
         {onCancel && <button type="button" onClick={onCancel} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button>}
         <button disabled={saving} className="inline-flex min-h-10 items-center gap-2 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white disabled:opacity-50"><KeyRound size={15} />{saving ? "Enregistrement…" : submitLabel}</button>
-      </div>
+      </StickyFormActions>
     </form>
   );
 }
@@ -1308,9 +1311,9 @@ function UsersAdmin({
         <form onSubmit={saveUser} className="space-y-4 px-5 py-5 sm:px-7">
           <label className="block text-sm font-medium">Nom complet<input required minLength={2} maxLength={120} className={userInputClass} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
           <label className="block text-sm font-medium">Adresse e-mail<input required type="email" maxLength={180} className={userInputClass} value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} /></label>
-          <label className="block text-sm font-medium">Rôle<select required className={userInputClass} value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value })}>{catalog ? Object.keys(catalog.rolePresets).map((role) => <option key={role} value={role}>{catalog.roleLabels[role]}</option>) : Object.entries(ROLE_LABELS).map(([role, label]) => <option key={role} value={role}>{label}</option>)}</select></label>
+          <label className="block text-sm font-medium">Rôle<SearchableSelect required className={userInputClass} value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value })}>{catalog ? Object.keys(catalog.rolePresets).map((role) => <option key={role} value={role}>{catalog.roleLabels[role]}</option>) : Object.entries(ROLE_LABELS).map(([role, label]) => <option key={role} value={role}>{label}</option>)}</SearchableSelect></label>
           {!editing && <label className="block text-sm font-medium">Mot de passe<input required type="password" minLength={12} maxLength={200} className={userInputClass} value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} /><span className="mt-1 block text-xs font-normal text-[#85877f] dark:text-[#96a094]">12 caractères minimum.</span></label>}
-          <div className="flex justify-end gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] pt-4"><button type="button" onClick={() => setEditorOpen(false)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">{editing ? "Enregistrer" : "Créer le compte"}</button></div>
+          <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => setEditorOpen(false)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">{editing ? "Enregistrer" : "Créer le compte"}</button></StickyFormActions>
         </form>
       </DialogContent>
     </Dialog>
@@ -1320,7 +1323,7 @@ function UsersAdmin({
         <DialogHeader className="border-b border-[#e8e5de] dark:border-[#2b342c] px-5 py-5 pr-14 sm:px-7"><p className="text-[10px] font-semibold tracking-[0.16em] text-[#a97850] dark:text-[#dcb487]">PERMISSIONS</p><DialogTitle className="font-heading text-2xl">Permissions de {permUser?.name}</DialogTitle><DialogDescription className="text-sm text-[#72766e] dark:text-[#aab3a8]">Base : {permUser ? roleLabel(permUser.role) : ""}. Chaque accès est contrôlé côté serveur, pas seulement affiché.</DialogDescription></DialogHeader>
         {permUser && catalog && <form onSubmit={savePermissions} className="px-5 py-5 sm:px-7">
           <div className="grid gap-2 sm:grid-cols-2">{Object.entries(catalog.permissions).map(([key, label]) => <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] px-3 py-2 text-sm"><input type="checkbox" checked={Boolean(permDraft[key])} onChange={(event) => setPermDraft({ ...permDraft, [key]: event.target.checked })} /><span>{label}</span></label>)}</div>
-          <div className="mt-5 flex justify-end gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] pt-4"><button type="button" onClick={() => setPermUser(null)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">Enregistrer les permissions</button></div>
+          <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => setPermUser(null)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">Enregistrer les permissions</button></StickyFormActions>
         </form>}
       </DialogContent>
     </Dialog>
@@ -1331,7 +1334,7 @@ function UsersAdmin({
         {pwdUser && <form onSubmit={resetPassword} className="space-y-4 px-5 py-5">
           <label className="block text-sm font-medium">Nouveau mot de passe<input required type="password" minLength={12} maxLength={200} className={userInputClass} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
           <label className="block text-sm font-medium">Confirmer le mot de passe<input required type="password" minLength={12} maxLength={200} className={userInputClass} value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} /></label>
-          <div className="flex justify-end gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] pt-4"><button type="button" onClick={() => { setPwdUser(null); setNewPassword(""); setConfirmNewPassword(""); }} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">Définir le mot de passe</button></div>
+          <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => { setPwdUser(null); setNewPassword(""); setConfirmNewPassword(""); }} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">Définir le mot de passe</button></StickyFormActions>
         </form>}
       </DialogContent>
     </Dialog>
@@ -2099,7 +2102,7 @@ function Quotes({
                       <button type="button" onClick={() => openQuote(quote.id)} className="inline-flex min-h-9 items-center gap-1.5 border border-[#dedbd3] dark:border-[#333d34] px-2.5 text-xs hover:bg-[#f7f6f2] hover:dark:bg-[#1e261f]">
                         <Eye size={14} />Détails
                       </button>
-                      <select
+                      <SearchableSelect
                         aria-label={`Statut ${quote.number}`}
                         value={quote.status}
                         disabled={["Converti en facture", "Terminé"].includes(
@@ -2121,7 +2124,7 @@ function Quotes({
                         {statuses.map((value) => (
                           <option key={value}>{value}</option>
                         ))}
-                      </select>
+                      </SearchableSelect>
                       {quote.status === "Devis accepté" && (
                         <button
                           title="Créer la facture"
@@ -2181,7 +2184,7 @@ function Quotes({
               <h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487] sm:col-span-2">CLIENT</h3>
               <label className="text-sm">Nom<input required minLength={2} className={quoteEditInputClass} value={editDraft.customer.name} onChange={(event) => setEditDraft({ ...editDraft, customer: { ...editDraft.customer, name: event.target.value } })} /></label>
               <label className="text-sm">WhatsApp<input required className={quoteEditInputClass} value={editDraft.customer.whatsapp || editDraft.customer.phone} onChange={(event) => setEditDraft({ ...editDraft, customer: { ...editDraft.customer, whatsapp: event.target.value } })} /></label>
-              <label className="text-sm">E-mail<input type="email" className={quoteEditInputClass} value={editDraft.customer.email} onChange={(event) => setEditDraft({ ...editDraft, customer: { ...editDraft.customer, email: event.target.value } })} /></label>
+              <label className="text-sm"><OptionalLabel>E-mail</OptionalLabel><input type="email" className={quoteEditInputClass} value={editDraft.customer.email} onChange={(event) => setEditDraft({ ...editDraft, customer: { ...editDraft.customer, email: event.target.value } })} /></label>
             </section>
             <section className="space-y-3 border-t border-[#e8e5de] dark:border-[#2b342c] pt-4">
               <h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">PROJET ET PIÈCES</h3>
@@ -2205,10 +2208,10 @@ function Quotes({
                             <div key={room.id} className="space-y-3 border border-[#efede7] dark:border-[#262e27] p-3">
                               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                                 <label className="text-xs">Type de pièce
-                                  <select className={quoteEditInputClass} value={room.type} onChange={(event) => updateEditRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, type: event.target.value, name: event.target.value === "Autre" ? "" : current.name, bathroom: event.target.value === "Chambre" ? current.bathroom : undefined }))}>
+                                  <SearchableSelect className={quoteEditInputClass} value={room.type} onChange={(event) => updateEditRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, type: event.target.value, name: event.target.value === "Autre" ? "" : current.name, bathroom: event.target.value === "Chambre" ? current.bathroom : undefined }))}>
                                     {!quoteRoomTypes.includes(room.type) && <option value={room.type}>{room.type}</option>}
                                     {quoteRoomTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-                                  </select>
+                                  </SearchableSelect>
                                 </label>
                                 <label className="text-xs">Nom de la pièce
                                   {room.type === "Autre"
@@ -2219,10 +2222,10 @@ function Quotes({
                                   <NumericInput min="0.1" step="0.1" required className={quoteEditInputClass} value={room.area} onChange={(event) => updateEditRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, area: Number(event.target.value) || 0 }))} />
                                 </label>
                                 <label className="text-xs">Type de plafond
-                                  <select required className={quoteEditInputClass} value={room.ceilingTypeKey} onChange={(event) => updateEditRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, ceilingTypeKey: event.target.value }))}>
+                                  <SearchableSelect required className={quoteEditInputClass} value={room.ceilingTypeKey} onChange={(event) => updateEditRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, ceilingTypeKey: event.target.value }))}>
                                     <option value="">Choisir un tarif</option>
                                     {editPrices.filter((price) => price.calculation === "area" && !["main_oeuvre", "materiaux"].includes(price.key)).map((price) => <option key={price.key} value={price.key}>{price.name} · {formatCurrency(price.rate)}/m²</option>)}
-                                  </select>
+                                  </SearchableSelect>
                                 </label>
                               </div>
                               {room.type === "Chambre" && (
@@ -2245,10 +2248,10 @@ function Quotes({
                                     <NumericInput min="0.1" step="0.1" required className={quoteEditInputClass} value={room.bathroom.area} onChange={(event) => updateEditRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, bathroom: current.bathroom ? { ...current.bathroom, area: Number(event.target.value) || 0 } : undefined }))} />
                                   </label>
                                   <label className="text-xs">Type de plafond
-                                    <select required className={quoteEditInputClass} value={room.bathroom.ceilingTypeKey} onChange={(event) => updateEditRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, bathroom: current.bathroom ? { ...current.bathroom, ceilingTypeKey: event.target.value } : undefined }))}>
+                                    <SearchableSelect required className={quoteEditInputClass} value={room.bathroom.ceilingTypeKey} onChange={(event) => updateEditRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, bathroom: current.bathroom ? { ...current.bathroom, ceilingTypeKey: event.target.value } : undefined }))}>
                                       <option value="">Choisir un tarif</option>
                                       {editPrices.filter((price) => price.calculation === "area" && !["main_oeuvre", "materiaux"].includes(price.key)).map((price) => <option key={price.key} value={price.key}>{price.name} · {formatCurrency(price.rate)}/m²</option>)}
-                                    </select>
+                                    </SearchableSelect>
                                   </label>
                                 </div>
                               )}
@@ -2266,30 +2269,30 @@ function Quotes({
               )}
               <div className="grid gap-3 sm:grid-cols-2">
                 {!editDraft.building && <label className="text-sm sm:col-span-2">Type de plafond
-                  <select required className={quoteEditInputClass} value={editDraft.ceilingModelId ? "model:" + editDraft.ceilingModelId : "price:" + editDraft.ceilingType} onChange={(event) => {
+                  <SearchableSelect required className={quoteEditInputClass} value={editDraft.ceilingModelId ? "model:" + editDraft.ceilingModelId : "price:" + editDraft.ceilingType} onChange={(event) => {
                     const value = event.target.value;
                     if (value.startsWith("model:")) setEditDraft({ ...editDraft, ceilingModelId: Number(value.slice(6)) });
                     else setEditDraft({ ...editDraft, ceilingModelId: null, ceilingType: value.slice(6) });
                   }}>
                     {editPrices.filter((price) => price.calculation === "area" && !["main_oeuvre", "materiaux"].includes(price.key)).map((price) => <option key={price.key} value={"price:" + price.key}>{price.name}</option>)}
                     {editModels.map((model) => <option key={model.id} value={"model:" + model.id}>{model.title}</option>)}
-                  </select>
+                  </SearchableSelect>
                 </label>}
                 <label className="text-sm">Localisation du chantier<input required className={quoteEditInputClass} value={editDraft.location} onChange={(event) => setEditDraft({ ...editDraft, location: event.target.value })} /></label>
-                <label className="text-sm">Remise (FCFA)<NumericInput min="0" className={quoteEditInputClass} value={editDraft.discount} onChange={(event) => setEditDraft({ ...editDraft, discount: Number(event.target.value) })} /></label>
+                <label className="text-sm"><OptionalLabel>Remise (FCFA)</OptionalLabel><NumericInput min="0" className={quoteEditInputClass} value={editDraft.discount} onChange={(event) => setEditDraft({ ...editDraft, discount: Number(event.target.value) })} /></label>
               </div>
-              <label className="block text-sm">Description et notes<textarea maxLength={3000} rows={3} className={quoteEditInputClass} value={editDraft.description} onChange={(event) => setEditDraft({ ...editDraft, description: event.target.value })} /></label>
+              <label className="block text-sm"><OptionalLabel>Description et notes</OptionalLabel><textarea maxLength={3000} rows={3} className={quoteEditInputClass} value={editDraft.description} onChange={(event) => setEditDraft({ ...editDraft, description: event.target.value })} /></label>
               {!editDraft.building && <div className="space-y-2">
                 {editDraft.rooms.map((room, index) => <div key={index} className="grid gap-2 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-3 sm:grid-cols-2 lg:grid-cols-4">
                   <label className="text-xs">Pièce<input required className={quoteEditInputClass} value={room.name} onChange={(event) => setEditDraft({ ...editDraft, rooms: editDraft.rooms.map((item, i) => i === index ? { ...item, name: event.target.value } : item) })} /></label>
                   <label className="text-xs">Étage<input required className={quoteEditInputClass} placeholder="Ex. 1er étage" value={room.floorName} onChange={(event) => setEditDraft({ ...editDraft, rooms: editDraft.rooms.map((item, i) => i === index ? { ...item, floorName: event.target.value } : item) })} /></label>
                   <label className="text-xs">Section<input required className={quoteEditInputClass} placeholder="Ex. Appartement" value={room.sectionName} onChange={(event) => setEditDraft({ ...editDraft, rooms: editDraft.rooms.map((item, i) => i === index ? { ...item, sectionName: event.target.value } : item) })} /></label>
                   <label className="text-xs">Type de plafond
-                    <select required className={quoteEditInputClass} value={room.ceilingTypeKey} onChange={(event) => setEditDraft({ ...editDraft, rooms: editDraft.rooms.map((item, i) => i === index ? { ...item, ceilingTypeKey: event.target.value } : item) })}>
+                    <SearchableSelect required className={quoteEditInputClass} value={room.ceilingTypeKey} onChange={(event) => setEditDraft({ ...editDraft, rooms: editDraft.rooms.map((item, i) => i === index ? { ...item, ceilingTypeKey: event.target.value } : item) })}>
                       {editPrices.filter((price) => price.calculation === "area" && !["main_oeuvre", "materiaux"].includes(price.key)).map((price) => <option key={price.key} value={price.key}>{price.name} · {formatCurrency(price.rate)}/m²</option>)}
-                    </select>
+                    </SearchableSelect>
                   </label>
-                  <label className="text-xs">Mode de saisie<select className={quoteEditInputClass} value={room.mode} onChange={(event) => setEditDraft({ ...editDraft, rooms: editDraft.rooms.map((item, i) => i === index ? { ...item, mode: event.target.value as "dimensions" | "area" } : item) })}><option value="dimensions">Dimensions</option><option value="area">Surface directe</option></select></label>
+                  <label className="text-xs">Mode de saisie<SearchableSelect className={quoteEditInputClass} value={room.mode} onChange={(event) => setEditDraft({ ...editDraft, rooms: editDraft.rooms.map((item, i) => i === index ? { ...item, mode: event.target.value as "dimensions" | "area" } : item) })}><option value="dimensions">Dimensions</option><option value="area">Surface directe</option></SearchableSelect></label>
                   {room.mode === "area" ? (
                     <label className="text-xs">Surface (m²)<NumericInput min="0.1" step="0.1" required className={quoteEditInputClass} value={room.area ?? ""} onChange={(event) => setEditDraft({ ...editDraft, rooms: editDraft.rooms.map((item, i) => i === index ? { ...item, area: event.target.value === "" ? "" : Number(event.target.value) } : item) })} /></label>
                   ) : (
@@ -2317,10 +2320,10 @@ function Quotes({
                   </div>
                   {price.key === "transport" && option && <div className="space-y-3 border border-[#efede7] dark:border-[#262e27] p-3">
                     <label className="block text-xs font-medium text-[#6c7169] dark:text-[#a8b1a6]">Zone de déplacement
-                      <select className={quoteEditInputClass} value={editDraft.transportZone} onChange={(event) => setEditDraft({ ...editDraft, transportZone: event.target.value as "dakar" | "hors_dakar" })}>
+                      <SearchableSelect className={quoteEditInputClass} value={editDraft.transportZone} onChange={(event) => setEditDraft({ ...editDraft, transportZone: event.target.value as "dakar" | "hors_dakar" })}>
                         <option value="dakar">Dakar · {formatCurrency(price.rate)}</option>
                         <option value="hors_dakar">Hors Dakar</option>
-                      </select>
+                      </SearchableSelect>
                     </label>
                     {editDraft.transportZone === "hors_dakar" && <>
                       <div className="flex flex-wrap gap-4 text-xs font-medium">
@@ -2330,10 +2333,10 @@ function Quotes({
                       {editDraft.transportMode === "zone" ? (
                         editTransportZones.length > 0 ? (
                           <label className="block text-xs font-medium text-[#6c7169] dark:text-[#a8b1a6]">Zone hors Dakar
-                            <select className={quoteEditInputClass} value={editDraft.transportZoneId ?? ""} onChange={(event) => setEditDraft({ ...editDraft, transportZoneId: event.target.value ? Number(event.target.value) : null })}>
+                            <SearchableSelect className={quoteEditInputClass} value={editDraft.transportZoneId ?? ""} onChange={(event) => setEditDraft({ ...editDraft, transportZoneId: event.target.value ? Number(event.target.value) : null })}>
                               <option value="">Choisir une zone</option>
                               {editTransportZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name} · {formatCurrency(zone.rate)}</option>)}
-                            </select>
+                            </SearchableSelect>
                           </label>
                         ) : (
                           <p className="text-xs text-[#85877f] dark:text-[#96a094]">Aucune zone configurée : ajoutez une zone dans « Tarifs du calculateur » ou choisissez un prix personnalisé.</p>
@@ -2359,7 +2362,7 @@ function Quotes({
                 </div>;
               })}
             </fieldset>}
-            <div className="flex flex-wrap justify-end gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] pt-4"><button type="button" onClick={() => setEditOpen(false)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">Enregistrer et recalculer</button></div>
+            <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => setEditOpen(false)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">Enregistrer et recalculer</button></StickyFormActions>
           </form>}
         </DialogContent>
       </Dialog>
@@ -2435,12 +2438,12 @@ function Quotes({
               {negotiationQuote.items.filter((item) => item.key).map((item) => <label key={item.key} className="grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-3 text-xs"><span>{item.roomName || item.label} · {item.quantity} {item.unit}</span><NumericInput min="0" step="1" value={negotiationPrices[item.key!] ?? item.unitPrice} onChange={(event) => setNegotiationPrices((current) => ({ ...current, [item.key!]: event.target.value }))} className="h-10 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-right" aria-label={`Prix unitaire ${item.roomName || item.label}`} /></label>)}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1 text-xs"><span>Type de négociation</span><select value={negotiationMode} onChange={(event) => { const mode = event.target.value as typeof negotiationMode; setNegotiationMode(mode); setNegotiationValue(mode === "final" ? String(negotiationSubtotal) : "0"); }} className="h-10 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3"><option value="final">Montant final convenu</option><option value="fixed">Remise en FCFA</option><option value="percent">Remise en pourcentage</option></select></label>
+              <label className="space-y-1 text-xs"><span>Type de négociation</span><SearchableSelect value={negotiationMode} onChange={(event) => { const mode = event.target.value as typeof negotiationMode; setNegotiationMode(mode); setNegotiationValue(mode === "final" ? String(negotiationSubtotal) : "0"); }} className="h-10 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3"><option value="final">Montant final convenu</option><option value="fixed">Remise en FCFA</option><option value="percent">Remise en pourcentage</option></SearchableSelect></label>
               <label className="space-y-1 text-xs"><span>{negotiationMode === "final" ? "Nouveau montant final (FCFA)" : negotiationMode === "fixed" ? "Remise (FCFA)" : "Remise (%)"}</span><NumericInput required min="0" max={negotiationMode === "percent" ? 100 : 1000000000} step={negotiationMode === "percent" ? "0.01" : "1"} value={negotiationValue} onChange={(event) => setNegotiationValue(event.target.value)} className="h-10 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3" /></label>
             </div>
-            <label className="block space-y-1 text-xs"><span>Motif de la remise (facultatif)</span><textarea maxLength={1000} value={negotiationReason} onChange={(event) => setNegotiationReason(event.target.value)} rows={3} className="w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] p-3" /></label>
+            <label className="block space-y-1 text-xs"><span><OptionalLabel>Motif de la remise</OptionalLabel></span><textarea maxLength={1000} value={negotiationReason} onChange={(event) => setNegotiationReason(event.target.value)} rows={3} className="w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] p-3" /></label>
             <div className="flex items-center justify-between border-t border-[#e8e5de] dark:border-[#2b342c] pt-3 text-sm"><span>Nouveau total estimé</span><strong className="text-base">{formatCurrency(negotiationFinal)}</strong></div>
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setNegotiationQuote(null)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button type="submit" disabled={negotiationFinal < 0 || negotiationDiscount > negotiationSubtotal || (negotiationMode === "final" && Number(negotiationValue) > negotiationSubtotal)} className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white disabled:opacity-50">Enregistrer la nouvelle version</button></div>
+            <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => setNegotiationQuote(null)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button type="submit" disabled={negotiationFinal < 0 || negotiationDiscount > negotiationSubtotal || (negotiationMode === "final" && Number(negotiationValue) > negotiationSubtotal)} className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white disabled:opacity-50">Enregistrer la nouvelle version</button></StickyFormActions>
           </form>}
         </DialogContent>
       </Dialog>
@@ -2449,7 +2452,7 @@ function Quotes({
           <DialogHeader><DialogTitle>Réviser le devis accepté</DialogTitle><DialogDescription>La version acceptée restera archivée. La révision réouvre le devis et nécessite une nouvelle acceptation.</DialogDescription></DialogHeader>
           <form onSubmit={reviseAcceptedQuote} className="space-y-4">
             <label className="block space-y-1 text-xs"><span>Motif de la révision</span><textarea required minLength={3} maxLength={1000} value={revisionReason} onChange={(event) => setRevisionReason(event.target.value)} rows={4} className="w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] p-3" /></label>
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setRevisionOpen(false)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button type="submit" disabled={!revisionReason.trim()} className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer la révision</button></div>
+            <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => setRevisionOpen(false)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button type="submit" disabled={!revisionReason.trim()} className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer la révision</button></StickyFormActions>
           </form>
         </DialogContent>
       </Dialog>
@@ -2616,19 +2619,19 @@ function ReviewsAdmin({ run }: { run: (action: () => Promise<unknown>, success?:
         {selected && editing && (
           <form onSubmit={save} className="space-y-4 p-5">
             <label className="block text-sm">Nom<input required minLength={2} maxLength={100} value={selected.displayName} onChange={e => setSelected({ ...selected, displayName: e.target.value })} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3" /></label>
-            <label className="block text-sm">WhatsApp ou e-mail<input maxLength={160} value={selected.contact} onChange={e => setSelected({ ...selected, contact: e.target.value })} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3" /></label>
-            <label className="block text-sm">Note<select value={selected.rating} onChange={e => setSelected({ ...selected, rating: Number(e.target.value) })} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3">{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} / 5</option>)}</select></label>
-            <label className="block text-sm">Commentaire (facultatif)<textarea maxLength={2000} rows={5} value={selected.comment} onChange={e => setSelected({ ...selected, comment: e.target.value })} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3" /></label>
-            <label className="block text-sm">Type de plafond concerné (facultatif)
-              <select value={selected.ceilingTypeKey} onChange={e => { const key = e.target.value; setSelected({ ...selected, ceilingTypeKey: key, ceilingTypeName: ceilingTypeOptions.find(option => option.key === key)?.name || "" }); }} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3">
+            <label className="block text-sm"><OptionalLabel>WhatsApp ou e-mail</OptionalLabel><input maxLength={160} value={selected.contact} onChange={e => setSelected({ ...selected, contact: e.target.value })} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3" /></label>
+            <label className="block text-sm">Note<SearchableSelect value={selected.rating} onChange={e => setSelected({ ...selected, rating: Number(e.target.value) })} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3">{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} / 5</option>)}</SearchableSelect></label>
+            <label className="block text-sm"><OptionalLabel>Commentaire</OptionalLabel><textarea maxLength={2000} rows={5} value={selected.comment} onChange={e => setSelected({ ...selected, comment: e.target.value })} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3" /></label>
+            <label className="block text-sm"><OptionalLabel>Type de plafond concerné</OptionalLabel>
+              <SearchableSelect value={selected.ceilingTypeKey} onChange={e => { const key = e.target.value; setSelected({ ...selected, ceilingTypeKey: key, ceilingTypeName: ceilingTypeOptions.find(option => option.key === key)?.name || "" }); }} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3">
                 <option value="">Aucun type sélectionné</option>
                 {ceilingTypeOptions.map(option => <option key={option.key} value={option.key}>{option.name}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
-            <div className="flex gap-2">
+            <StickyFormActions className="justify-start px-0">
               <button className="min-h-11 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm text-white">Enregistrer</button>
               <button type="button" onClick={() => setEditing(false)} className="min-h-11 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-4 text-sm">Annuler</button>
-            </div>
+            </StickyFormActions>
           </form>
         )}
       </DialogContent>
@@ -2890,6 +2893,7 @@ type CommercialDocumentDetails = {
   participants?: string;
   clientSignatory?: string;
   companySignatory?: string;
+  companySignatureImage?: string;
 };
 type CommercialDocument = {
   id: number;
@@ -2900,13 +2904,15 @@ type CommercialDocument = {
   quote_id: number;
   quoteNumber: string;
   invoiceNumber?: string | null;
-  customer: { name: string };
+  customer: { name: string; phone?: string };
   reservations: string;
   notes: string;
   details: CommercialDocumentDetails;
   created_at: string;
   signed_at?: string | null;
   signed_by_name?: string | null;
+  client_signed_externally_at?: string | null;
+  client_signed_externally_by_name?: string | null;
   signatureRecords?: Array<{
     id: number | string;
     role: "client" | "company";
@@ -2965,18 +2971,21 @@ function formatPaymentDate(value?: string) {
   const date = new Date(normalized);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("fr-FR", { timeZone: "Africa/Dakar" });
 }
-type CommercialField = { key: string; label: string; kind?: "date" | "number" | "textarea"; required?: boolean };
+type CommercialField = { key: string; label: string; kind?: "date" | "number" | "textarea"; required?: boolean; unit?: string };
 const commercialDocumentFields: Record<CommercialDocument["document_type"], CommercialField[]> = {
   contract: [
     { key: "depositAmount", label: "Acompte (FCFA)", kind: "number" },
     { key: "schedule", label: "Calendrier des travaux", kind: "textarea" },
     { key: "startDate", label: "Date de début prévue", kind: "date" },
-    { key: "duration", label: "Durée prévue" },
+    { key: "duration", label: "Durée prévue", unit: "jours" },
     { key: "clauses", label: "Clauses / conditions particulières", kind: "textarea" },
     { key: "clientSignatory", label: "Nom du signataire client" },
     { key: "companySignatory", label: "Nom du signataire entreprise" },
   ],
-  payment: [{ key: "reason", label: "Motif du paiement", required: true }],
+  payment: [
+    { key: "reason", label: "Motif du paiement", required: true },
+    { key: "companySignatory", label: "Nom du signataire entreprise" },
+  ],
   reception: [
     { key: "receptionDate", label: "Date de réception", kind: "date" },
     { key: "receivedBy", label: "Personne ayant reçu les travaux" },
@@ -3001,8 +3010,8 @@ const commercialDocumentFields: Record<CommercialDocument["document_type"], Comm
 
 function emptyCommercialDocumentDetails(type: CommercialDocument["document_type"]): CommercialDocumentDetails {
   if (type === "contract") return { depositAmount: 0, schedule: "", startDate: "", duration: "", clauses: "", clientSignatory: "", companySignatory: "Ibrahima Diallo" };
-  if (type === "payment") return { reason: "" };
-  if (type === "reception") return { receptionDate: "", receivedBy: "", clientSignatory: "", companySignatory: "Ibrahima Diallo" };
+  if (type === "payment") return { reason: "", companySignatory: "Ibrahima Diallo" };
+  if (type === "reception") return { receptionDate: "", receivedBy: "Ibrahima Diallo", clientSignatory: "", companySignatory: "Ibrahima Diallo" };
   if (type === "handover") return { handoverDate: "", handedOverItems: "", handoverItems: [], recipientName: "", clientSignatory: "", companySignatory: "Ibrahima Diallo" };
   return { observedAt: "", situation: "", participants: "", actions: "", clientSignatory: "", companySignatory: "Ibrahima Diallo" };
 }
@@ -3021,13 +3030,22 @@ function serializeHandoverItems(items: HandoverItem[]) {
 
 async function readImageAsDataUrl(file: File): Promise<string> {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error("Utilisez une image PNG, JPEG ou WebP.");
-  if (file.size > 650000) throw new Error("La signature ne doit pas dépasser 650 Ko.");
-  return await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Lecture de la signature impossible."));
-    reader.readAsDataURL(file);
-  });
+  if (file.size > 5_000_000) throw new Error("L’image configurée dépasse la taille maximale de 5 Mo.");
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 700;
+    canvas.height = 300;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Prévisualisation de la signature impossible.");
+    const scale = Math.min(canvas.width / image.width, canvas.height / image.height, 1);
+    const width = image.width * scale;
+    const height = image.height * scale;
+    context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    return canvas.toDataURL("image/png");
+  } finally {
+    image.close();
+  }
 }
 
 function CommercialDetailsFields({
@@ -3040,15 +3058,43 @@ function CommercialDetailsFields({
   onChange: (key: string, value: string | number) => void;
 }) {
   return <div className="grid gap-3 sm:grid-cols-2">
-    {commercialDocumentFields[type].map((field) => <label key={field.key} className={`block text-sm ${field.kind === "textarea" ? "sm:col-span-2" : ""}`}>
-      {field.label}{field.required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
-      {field.kind === "textarea"
-        ? <textarea required={field.required} aria-required={field.required} value={String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value)} className="mt-1.5 min-h-24 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />
-        : field.kind === "number"
-          ? <NumericInput required={field.required} aria-required={field.required} min="0" step="1" value={typeof details[field.key] === "number" ? details[field.key] : String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value === "" ? "" : Number(event.target.value))} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />
-          : <input required={field.required} aria-required={field.required} type={field.kind || "text"} value={String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value)} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />}
-      {field.required && <span className="mt-1 block text-xs text-[#73786f]">Obligatoire — au moins 2 caractères.</span>}
-    </label>)}
+    {commercialDocumentFields[type].map((field) => {
+      if (type === "special_situation" && field.key === "participants") {
+        const people = String(details[field.key] ?? "").split("\n");
+        return <div key={field.key} className="block text-sm sm:col-span-2">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <OptionalLabel>{field.label}</OptionalLabel>
+            <button type="button" aria-label="Ajouter une personne" title="Ajouter une personne" onClick={() => onChange(field.key, [...people, ""].join("\n"))} className="inline-flex min-h-9 items-center gap-1 border border-[#dedbd3] px-2 text-xs text-[#293b32] hover:bg-[#f3f1ec] dark:border-[#333d34] dark:text-[#d4dfd5] dark:hover:bg-[#252d26]">
+              <UserRoundPlus size={16} /><span>Ajouter une personne</span>
+            </button>
+          </div>
+          <div className="space-y-2">
+            {people.map((person, index) => <div key={index} className="flex items-center gap-2">
+              <input aria-label={`Nom de la personne ${index + 1}`} placeholder={`Nom de la personne ${index + 1}`} value={person} onChange={(event) => {
+                const nextPeople = String(details[field.key] ?? "").split("\n");
+                nextPeople[index] = event.target.value;
+                onChange(field.key, nextPeople.join("\n"));
+              }} className="min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />
+              {people.length > 1 && <button type="button" aria-label={`Retirer la personne ${index + 1}`} onClick={() => onChange(field.key, people.filter((_, personIndex) => personIndex !== index).join("\n"))} className="inline-flex size-10 shrink-0 items-center justify-center border border-[#dedbd3] text-[#73786f] hover:text-red-700 dark:border-[#333d34]">
+                <X size={15} />
+              </button>}
+            </div>)}
+          </div>
+        </div>;
+      }
+      return <label key={field.key} className={`block text-sm ${field.kind === "textarea" ? "sm:col-span-2" : ""}`}>
+        {field.required ? <>{field.label}<span className="ml-1 text-red-600" aria-hidden="true">*</span></> : <OptionalLabel>{field.label}</OptionalLabel>}
+        {field.kind === "textarea"
+          ? <textarea required={field.required} aria-required={field.required} value={String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value)} className="mt-1.5 min-h-24 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />
+          : field.kind === "number"
+            ? <NumericInput required={field.required} aria-required={field.required} min="0" step="1" value={typeof details[field.key] === "number" ? details[field.key] : String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value === "" ? "" : Number(event.target.value))} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />
+            : <span className="mt-1.5 flex min-h-11">
+              <input required={field.required} aria-required={field.required} type={field.kind || "text"} value={String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value)} className={`min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c] ${field.unit ? "border-r-0" : ""}`} />
+              {field.unit && <span className="inline-flex shrink-0 items-center border border-[#dedbd3] bg-[#f3f1ec] px-3 text-sm text-[#73786f] dark:border-[#333d34] dark:bg-[#252d26]">{field.unit}</span>}
+            </span>}
+        {field.required && <span className="mt-1 block text-xs text-[#73786f]">Obligatoire — au moins 2 caractères.</span>}
+      </label>;
+    })}
   </div>;
 }
 
@@ -3110,9 +3156,9 @@ function ReceptionItemsEditor({
             {readOnly
               ? <span className="shrink-0 border px-2 py-1 text-xs">{receptionItemStatusLabels[assessment.status]}</span>
               : <label className="min-w-40 text-xs font-medium">État
-                <select value={assessment.status} onChange={(event) => update(key, "status", event.target.value)} className="mt-1 min-h-9 w-full border border-[#dedbd3] bg-white px-2 text-xs dark:border-[#333d34] dark:bg-[#1b221c]">
+                <SearchableSelect value={assessment.status} onChange={(event) => update(key, "status", event.target.value)} className="mt-1 min-h-9 w-full border border-[#dedbd3] bg-white px-2 text-xs dark:border-[#333d34] dark:bg-[#1b221c]">
                   {Object.entries(receptionItemStatusLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
-                </select>
+                </SearchableSelect>
               </label>}
           </div>
           {readOnly
@@ -3121,10 +3167,10 @@ function ReceptionItemsEditor({
               {assessment.reservations && <p><b>Réserve :</b> {assessment.reservations}</p>}
             </div>
             : <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <label className="text-xs">Observations
+              <label className="text-xs"><OptionalLabel>Observations</OptionalLabel>
                 <textarea value={assessment.observations} onChange={(event) => update(key, "observations", event.target.value)} className="mt-1 min-h-16 w-full border border-[#dedbd3] bg-white px-2.5 py-2 text-xs dark:border-[#333d34] dark:bg-[#1b221c]" />
               </label>
-              <label className="text-xs">Réserve / correction à effectuer
+              <label className="text-xs"><OptionalLabel>Réserve / correction à effectuer</OptionalLabel>
                 <textarea value={assessment.reservations} onChange={(event) => update(key, "reservations", event.target.value)} className="mt-1 min-h-16 w-full border border-[#dedbd3] bg-white px-2.5 py-2 text-xs dark:border-[#333d34] dark:bg-[#1b221c]" />
               </label>
             </div>}
@@ -3184,9 +3230,9 @@ function HandoverItemsEditor({
         </div>
         <div className="grid gap-3 sm:grid-cols-[minmax(7rem,0.35fr)_1fr]">
           <label className="text-xs font-medium">Quantité
-            <NumericInput min="1" step="1" value={item.quantity} onChange={(event) => update(index, { quantity: event.target.value })} className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
+            <NumericInput required min="1" step="1" value={item.quantity} onChange={(event) => update(index, { quantity: event.target.value })} className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
           </label>
-          <label className="text-xs font-medium">Observations
+          <label className="text-xs font-medium"><OptionalLabel>Observations</OptionalLabel>
             <input value={item.observations} onChange={(event) => update(index, { observations: event.target.value })} placeholder="État, référence ou précision" className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
           </label>
         </div>
@@ -3215,23 +3261,17 @@ function SignatureCapture({
   signerName,
   signature,
   onChange,
-  importedImage,
-  onImport,
 }: {
   signerName: string;
   signature: string;
   onChange: (value: string) => void;
-  importedImage: { dataUrl: string } | null;
-  onImport: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const [draftImage, setDraftImage] = useState("");
   useEffect(() => {
-    if (!importedImage) return;
-    setDraftImage(importedImage.dataUrl);
-    onChange("");
-  }, [importedImage, onChange]);
+    if (signature) setDraftImage("");
+  }, [signature]);
   const point = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current!;
     const bounds = canvas.getBoundingClientRect();
@@ -3303,19 +3343,41 @@ function SignatureCapture({
     />
     {draftImage && <div className="flex items-center gap-3 border-t pt-2">
       <span className="text-xs font-medium">Aperçu avant confirmation</span>
-      <img src={draftImage} alt="Aperçu signature de l’entreprise" className="h-12 max-w-48 border border-[#e8e5de] object-contain" />
+      <img src={draftImage} alt="Aperçu signature de l’entreprise" className="h-12 max-w-48 border border-[#e8e5de] bg-white p-1 object-contain" />
     </div>}
     {signature && <div className="flex items-center gap-3 border-t pt-2">
       <span className="text-xs font-medium">Signature confirmée</span>
-      <img src={signature} alt="Signature confirmée de l’entreprise" className="h-12 max-w-48 border border-[#e8e5de] object-contain" />
+      <img src={signature} alt="Signature confirmée de l’entreprise" className="h-12 max-w-48 border border-[#e8e5de] bg-white p-1 object-contain" />
     </div>}
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={clear} className="min-h-10 border px-3 text-xs">Effacer / recommencer</button>
       <button type="button" disabled={!draftImage} onClick={confirmSignature} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50">Confirmer cette signature</button>
-      <button type="button" onClick={onImport} className="inline-flex min-h-10 cursor-pointer items-center border px-3 text-xs">Importer une image</button>
     </div>
-    <p className="text-[11px] leading-relaxed text-[#73786f]">La signature manuscrite ou importée est enregistrée comme preuve visuelle; elle ne vérifie pas l’identité du signataire.</p>
+    <p className="text-[11px] leading-relaxed text-[#73786f]">La signature dessinée ou configurée est conservée comme preuve visuelle; elle ne vérifie pas l’identité du signataire.</p>
   </section>;
+}
+
+function CommercialCompanySignature({
+  signerName,
+  signature,
+  configuredSignature,
+  onChange,
+}: {
+  signerName: string;
+  signature: string;
+  configuredSignature: string;
+  onChange: (value: string) => void;
+}) {
+  const usingConfiguredSignature = Boolean(configuredSignature && signature === configuredSignature);
+  return <div className="space-y-2 sm:col-span-2">
+    <label className="flex min-h-11 items-center gap-2 border border-[#e8e5de] bg-white px-3 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
+      <input type="checkbox" checked={usingConfiguredSignature} disabled={!configuredSignature} onChange={(event) => onChange(event.target.checked ? configuredSignature : "")} />
+      Utiliser la photo de signature configurée dans l’entreprise
+      {!configuredSignature && <span className="text-xs text-[#73786f]">(aucune signature configurée)</span>}
+    </label>
+    <SignatureCapture signerName={signerName} signature={signature} onChange={onChange} />
+    <p className="text-[11px] leading-relaxed text-[#73786f]">Cette image sera affichée sur le PDF, sans modifier le statut du document en « signé ».</p>
+  </div>;
 }
 
 function CommercialDocuments({ run }: {
@@ -3324,7 +3386,7 @@ function CommercialDocuments({ run }: {
   const confirm = useConfirm();
   const [items, setItems] = useState<CommercialDocument[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [payments, setPayments] = useState<Array<{ id: number; invoiceId: number; quoteId: number; invoiceNumber: string; quoteNumber: string; customer: { name: string }; amount: number; method: string; reference?: string; paidAt: string }>>([]);
+  const [payments, setPayments] = useState<Array<{ id: number; invoiceId: number; quoteId: number; invoiceNumber: string; quoteNumber: string; customer: { name: string }; amount: number; method: string; reference?: string; paidAt: string; hasReceipt: boolean; reason: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -3347,22 +3409,36 @@ function CommercialDocuments({ run }: {
   const [reservationDueAt, setReservationDueAt] = useState("");
   const [reservationFollowUpAt, setReservationFollowUpAt] = useState("");
   const [companySignature, setCompanySignature] = useState("");
-  const signatureFileInputRef = useRef<HTMLInputElement>(null);
-  const [importedSignature, setImportedSignature] = useState<{ dataUrl: string } | null>(null);
+  const [configuredCompanySignature, setConfiguredCompanySignature] = useState("");
+  const configuredSignatureFilenameRef = useRef("");
+  const [useConfiguredCompanySignature, setUseConfiguredCompanySignature] = useState(false);
+  const [signingLink, setSigningLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [signingLinkBusy, setSigningLinkBusy] = useState(false);
   const [amendmentOpen, setAmendmentOpen] = useState(false);
   const [amendmentReason, setAmendmentReason] = useState("");
   const [amendmentDocument, setAmendmentDocument] = useState<CommercialDocument | null>(null);
   const [reservationCorrections, setReservationCorrections] = useState<Record<number, string>>({});
   const [details, setDetails] = useState<CommercialDocumentDetails>(() => emptyCommercialDocumentDetails("contract"));
-  const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string } | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string; item: CommercialDocument } | null>(null);
   const refresh = useCallback(async () => {
     const [documents, options] = await Promise.all([
       api<CommercialDocument[]>(`/admin/commercial-documents?archived=${archiveView}`),
-      api<{ quotes: Quote[]; payments: typeof payments }>("/admin/commercial-documents/options"),
+      api<{ quotes: Quote[]; payments: typeof payments; companySignature?: string }>("/admin/commercial-documents/options"),
     ]);
     setItems(documents);
     setQuotes(options.quotes);
     setPayments(options.payments);
+    if (options.companySignature !== configuredSignatureFilenameRef.current) {
+      configuredSignatureFilenameRef.current = options.companySignature || "";
+      if (options.companySignature) {
+        void api<Blob>(`/media/${encodeURIComponent(options.companySignature)}`)
+          .then((image) => readImageAsDataUrl(new File([image], "signature.png", { type: image.type || "image/png" })))
+          .then(setConfiguredCompanySignature)
+          .catch((error) => toast.error(error instanceof Error ? error.message : "Signature de l’entreprise indisponible."));
+      } else {
+        setConfiguredCompanySignature("");
+      }
+    }
   }, [archiveView]);
   useEffect(() => {
     void refresh().catch((error) => toast.error(error instanceof Error ? error.message : "Documents indisponibles."))
@@ -3370,18 +3446,9 @@ function CommercialDocuments({ run }: {
   }, [refresh]);
   useEffect(() => {
     setCompanySignature("");
-    setImportedSignature(null);
+    setUseConfiguredCompanySignature(false);
+    setSigningLink(null);
   }, [selected?.id]);
-
-  const importSignature = () => signatureFileInputRef.current?.click();
-  const readImportedSignature = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (!file) return;
-    void readImageAsDataUrl(file).then((dataUrl) => {
-      setImportedSignature({ dataUrl });
-    }).catch((error) => toast.error(error instanceof Error ? error.message : "Image invalide."));
-  };
 
   const visible = items.filter((item) => {
     const text = `${item.number} ${item.quoteNumber} ${item.customer.name}`.toLowerCase();
@@ -3403,7 +3470,7 @@ function CommercialDocuments({ run }: {
     signed: items.filter((item) => item.status === "signed").length,
   };
   const selectedQuote = quotes.find((quote) => String(quote.id) === quoteId);
-  const availablePayments = payments.filter((payment) => payment.quoteId === Number(quoteId));
+  const availablePayments = payments.filter((payment) => !payment.hasReceipt);
   const amountPaidForQuote = (id: string | number) => payments
     .filter((payment) => payment.quoteId === Number(id))
     .reduce((total, payment) => total + Number(payment.amount || 0), 0);
@@ -3448,6 +3515,7 @@ function CommercialDocuments({ run }: {
       });
       setCreateOpen(false);
       setSelected(created);
+      setPdfPreview({ url: await getPdf(created), filename: `${created.number}.pdf`, item: created });
       await refresh();
     }, "Brouillon commercial créé.");
   };
@@ -3478,7 +3546,7 @@ function CommercialDocuments({ run }: {
   };
   const recordCompanySignature = async (item: CommercialDocument, signature: string) => {
     if (!signature) {
-      toast.error("Dessinez ou importez une signature, puis confirmez-la avant l’enregistrement.");
+      toast.error("Dessinez ou sélectionnez la signature configurée, puis confirmez-la avant l’enregistrement.");
       return;
     }
     if (!(await confirm({
@@ -3494,6 +3562,44 @@ function CommercialDocuments({ run }: {
       await refreshSelected(item.id);
       setCompanySignature("");
     }, "Signature enregistrée dans l’historique du contrat.");
+  };
+  const recordExternalClientSignature = async (item: CommercialDocument) => {
+    if (!(await confirm({
+      title: "Confirmer la signature du client hors application ?",
+      message: "Cette action enregistrera que le client a signé le contrat hors de l’application. Aucune image de signature ne sera créée ni présentée comme une preuve visuelle.",
+      confirmLabel: "Confirmer la signature externe",
+    }))) return;
+    await run(async () => {
+      await api(`/admin/commercial-documents/${item.id}/record-external-client-signature`, { method: "POST" });
+      await refreshSelected(item.id);
+    }, "Signature externe du client consignée dans l’historique.");
+  };
+  const createClientSigningLink = async (item: CommercialDocument) => {
+    setSigningLinkBusy(true);
+    try {
+      const link = await api<{ url: string; expiresAt: string }>(`/admin/commercial-documents/${item.id}/signing-link`, { method: "POST" });
+      setSigningLink(link);
+      toast.success("Lien sécurisé créé.", { description: "Il expirera après 7 jours et ne pourra être utilisé qu’une seule fois." });
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Impossible de créer le lien de signature.");
+    } finally {
+      setSigningLinkBusy(false);
+    }
+  };
+  const copyClientSigningLink = async () => {
+    if (!signingLink) return;
+    try {
+      await navigator.clipboard.writeText(signingLink.url);
+      toast.success("Lien de signature copié.");
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Impossible de copier le lien.");
+    }
+  };
+  const finalizeContract = async (item: CommercialDocument) => {
+    await run(async () => {
+      await api(`/admin/commercial-documents/${item.id}/finalize-signatures`, { method: "POST" });
+      await refreshSelected(item.id);
+    }, "Contrat signé et PDF final archivé.");
   };
   const createAmendment = async (item: CommercialDocument) => {
     setAmendmentDocument(item);
@@ -3598,7 +3704,7 @@ function CommercialDocuments({ run }: {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
   const preview = (item: CommercialDocument) => run(async () => {
-    setPdfPreview({ url: await getPdf(item), filename: `${item.number}.pdf` });
+    setPdfPreview({ url: await getPdf(item), filename: `${item.number}.pdf`, item });
   });
   const print = (item: CommercialDocument) => {
     const printWindow = window.open("about:blank", "_blank");
@@ -3642,22 +3748,15 @@ function CommercialDocuments({ run }: {
   };
 
   return <>
-    <input
-      ref={signatureFileInputRef}
-      type="file"
-      accept="image/png,image/jpeg,image/webp"
-      className="hidden"
-      onChange={readImportedSignature}
-    />
     <PageTitle eyebrow="GESTION COMMERCIALE" title="Contrats & réceptions"
       note="Documents liés aux devis acceptés, avec historique et versions conservées."
       action={<button onClick={openCreate} className="inline-flex min-h-11 items-center gap-2 bg-[#293b32] px-4 text-sm font-semibold text-white hover:bg-[#354b3f]"><Plus size={16} />Nouveau document</button>} />
     <div className="mb-4 flex flex-wrap gap-3">
       <label className="relative min-w-[220px] flex-1 sm:max-w-sm"><Search size={16} className="absolute left-3 top-3 text-[#8b8e86]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Numéro, devis, client" className="w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] py-2.5 pl-9 pr-3 text-sm" /></label>
-      <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"><option value="">Tous les types</option>{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-      <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"><option value="">Tous les statuts</option>{Object.entries(commercialDocumentStatusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-      <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"><option value="">Tous les clients</option>{clientOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select>
-      <select value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)} className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"><option value="">Tous les chantiers</option>{projectOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select>
+      <SearchableSelect value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"><option value="">Tous les types</option>{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</SearchableSelect>
+      <SearchableSelect value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"><option value="">Tous les statuts</option>{Object.entries(commercialDocumentStatusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</SearchableSelect>
+      <SearchableSelect value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"><option value="">Tous les clients</option>{clientOptions.map((name) => <option key={name} value={name}>{name}</option>)}</SearchableSelect>
+      <SearchableSelect value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)} className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"><option value="">Tous les chantiers</option>{projectOptions.map((name) => <option key={name} value={name}>{name}</option>)}</SearchableSelect>
       <input type="date" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} aria-label="Filtrer par date" className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm" />
       <button onClick={() => setArchiveView((current) => !current)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] bg-white px-3 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
         <Archive size={15} />{archiveView ? "Voir les documents actifs" : "Voir les archives"}
@@ -3714,19 +3813,20 @@ function CommercialDocuments({ run }: {
         </div>
         {createStep === 0 && <div className="space-y-4">
           <label className="block text-sm font-medium">Type de document
-            <select value={type} onChange={(event) => {
+            <SearchableSelect value={type} onChange={(event) => {
               const next = event.target.value as CommercialDocument["document_type"];
               setType(next);
               const nextDetails = emptyCommercialDocumentDetails(next);
+              if (selectedQuote) nextDetails.clientSignatory = selectedQuote.customer.name;
               if (next === "contract" && quoteId) nextDetails.depositAmount = amountPaidForQuote(quoteId);
               setDetails(nextDetails);
               setPaymentId("");
               setReceptionItems(next === "reception" ? emptyReceptionAssessments(selectedQuote) : []);
               setAffectedItems([]);
-            }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+            }} searchPlaceholder="Rechercher un type de document…" className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</SearchableSelect>
           </label>
-          <label className="block text-sm font-medium">Devis accepté
-            <select value={quoteId} onChange={(event) => {
+          {type !== "payment" && <label className="block text-sm font-medium">Devis accepté
+            <SearchableSelect value={quoteId} onChange={(event) => {
               const nextId = event.target.value;
               setQuoteId(nextId);
               setPaymentId("");
@@ -3738,13 +3838,22 @@ function CommercialDocuments({ run }: {
                 clientSignatory: current.clientSignatory || quote.customer.name,
                 ...(type === "contract" ? { depositAmount: amountPaidForQuote(nextId) } : {}),
               }));
-            }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
-              <option value="">Choisir un devis accepté</option>{quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {formatCurrency(quote.totals.total)}</option>)}
-            </select>
-          </label>
-          {type === "payment" && <label className="block text-sm font-medium">Paiement enregistré
-            <select value={paymentId} onChange={(event) => setPaymentId(event.target.value)} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]"><option value="">Choisir le règlement à justifier</option>{availablePayments.map((payment) => <option key={payment.id} value={payment.id}>{payment.invoiceNumber} · {formatCurrency(payment.amount)} · {payment.method} · {formatPaymentDate(payment.paidAt)}</option>)}</select>
+            }} searchPlaceholder="Rechercher un devis, un client ou un chantier…" className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
+              <option value="">Choisir un devis accepté</option>{quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {quote.project.location} · {formatCurrency(quote.totals.total)}</option>)}
+            </SearchableSelect>
           </label>}
+          {type === "payment" && <label className="block text-sm font-medium">Paiement enregistré sans reçu
+              <SearchableSelect value={paymentId} onChange={(event) => {
+                const nextId = event.target.value;
+                const payment = payments.find((item) => String(item.id) === nextId);
+                setPaymentId(nextId);
+                setQuoteId(payment ? String(payment.quoteId) : "");
+                if (payment) setDetails((current) => ({ ...current, reason: payment.reason }));
+              }} searchPlaceholder="Rechercher un client ou un paiement…" className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
+                <option value="">Choisir un paiement</option>{availablePayments.map((payment) => <option key={payment.id} value={payment.id}>{payment.customer.name} · {payment.invoiceNumber} · {formatCurrency(payment.amount)} · {payment.method} · {formatPaymentDate(payment.paidAt)}</option>)}
+              </SearchableSelect>
+              {!availablePayments.length && <span className="mt-1 block text-xs text-[#73786f]">Aucun paiement enregistré sans reçu.</span>}
+            </label>}
           {selectedQuote && <div className="grid gap-3 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c] sm:grid-cols-3">
             <div><p className="text-[10px] uppercase tracking-wider text-[#85877f]">Client</p><p className="mt-1 font-semibold">{selectedQuote.customer.name}</p></div>
             <div><p className="text-[10px] uppercase tracking-wider text-[#85877f]">Chantier</p><p className="mt-1 font-semibold">{selectedQuote.project.location || "—"}</p></div>
@@ -3764,6 +3873,12 @@ function CommercialDocuments({ run }: {
           }))} />}
           {type === "contract" && selectedQuote && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#e8e5de] bg-white px-4 py-3 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]"><span>Solde prévisionnel</span><strong>{formatCurrency(Math.max(0, selectedQuote.totals.total - Number(details.depositAmount || 0)))}</strong></div>}
           <CommercialDetailsFields type={type} details={details} onChange={(key, value) => setDetails((current) => ({ ...current, [key]: value }))} />
+          <CommercialCompanySignature
+            signerName={String(details.companySignatory || "")}
+            signature={String(details.companySignatureImage || "")}
+            configuredSignature={configuredCompanySignature}
+            onChange={(value) => setDetails((current) => ({ ...current, companySignatureImage: value || undefined }))}
+          />
           {type === "contract" && selectedQuote && <p className="-mt-2 text-xs text-[#73786f]">Acompte prérempli avec les paiements déjà enregistrés sur les factures de ce devis : {formatCurrency(amountPaidForQuote(selectedQuote.id))}.</p>}
           <label className="block text-sm font-medium">Observations complémentaires
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1.5 min-h-20 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
@@ -3785,7 +3900,7 @@ function CommercialDocuments({ run }: {
           </div>
           <p className="text-xs leading-relaxed text-[#73786f]">Le brouillon conservera ces données et sera prévisualisable en PDF avant son émission ou sa préparation pour signature.</p>
         </div>}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5de] pt-4 dark:border-[#2b342c]">
+        <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e5de] bg-[#fbfaf7]/95 pt-4 backdrop-blur dark:border-[#2b342c] dark:bg-[#171d18]/95">
           <button onClick={() => setCreateOpen(false)} className="min-h-11 px-3 text-sm text-[#73786f] hover:text-[#293b32]">Fermer</button>
           <div className="flex gap-2">
             {createStep > 0 && <button onClick={() => setCreateStep((step) => step - 1)} className="min-h-11 border border-[#dedbd3] px-4 text-sm">Précédent</button>}
@@ -3799,7 +3914,21 @@ function CommercialDocuments({ run }: {
     <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
       <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18]">
         {selected && <><DialogHeader><DialogTitle className="font-heading text-2xl">{selected.typeLabel} · {selected.number}</DialogTitle><DialogDescription>{selected.customer.name} · Devis {selected.quoteNumber} · {commercialDocumentStatusLabels[selected.status]}</DialogDescription></DialogHeader>
-          <section className="space-y-2 border bg-white p-4 text-sm dark:bg-[#1b221c]"><p><b>Projet :</b> {selectedQuoteDetails?.project.location || "—"}</p><p><b>Devis :</b> {selectedQuoteDetails ? formatCurrency(selectedQuoteDetails.totals.total) : "—"}</p>{selected.invoiceNumber && <p><b>Facture :</b> {selected.invoiceNumber}</p>}{selected.snapshot?.payment && <div className="space-y-1 border-t pt-2"><p><b>Montant reçu :</b> {formatCurrency(selected.snapshot.payment.amount)}</p><p><b>Montant en lettres :</b> {selected.snapshot.payment.amountInWords}</p><p><b>Total facture / payé / solde :</b> {formatCurrency(selected.snapshot.payment.invoiceTotal)} / {formatCurrency(selected.snapshot.payment.totalPaid)} / {formatCurrency(selected.snapshot.payment.balance)}</p><p><b>Motif :</b> {selected.snapshot.payment.reason}</p></div>}{selected.document_type === "contract" && <div className="space-y-1 border-t pt-2"><p><b>Acompte :</b> {formatCurrency(Number(selected.details.depositAmount || 0))}</p><p><b>Solde :</b> {formatCurrency(Number(selected.details.balanceAmount || 0))}</p><p><b>Calendrier :</b> {selected.details.schedule || "—"}</p><p><b>Début / durée :</b> {selected.details.startDate || "—"} / {selected.details.duration || "—"}</p><p><b>Clauses :</b> {selected.details.clauses || "—"}</p></div>}{selected.document_type === "reception" && <p><b>Réserves :</b> {selected.reservations || "—"}</p>}{selected.document_type === "handover" && <p><b>Destinataire :</b> {selected.details.recipientName || "—"}</p>}{selected.document_type === "special_situation" && <p><b>Situation :</b> {selected.details.situation || "—"} · {selected.details.actions || "—"}</p>}{selected.notes && <p><b>Observations :</b> {selected.notes}</p>}{selected.status === "signed" && <p className="border-t pt-2"><b>Signature :</b> enregistrée manuellement le {selected.signed_at ? new Date(selected.signed_at).toLocaleString("fr-FR") : "—"} par {selected.signed_by_name || "—"}; le PDF ne comporte pas de signature numérique.</p>}</section>
+          <section className="space-y-2 border bg-white p-4 text-sm dark:bg-[#1b221c]"><p><b>Projet :</b> {selectedQuoteDetails?.project.location || "—"}</p><p><b>Devis :</b> {selectedQuoteDetails ? formatCurrency(selectedQuoteDetails.totals.total) : "—"}</p>{selected.invoiceNumber && <p><b>Facture :</b> {selected.invoiceNumber}</p>}{selected.snapshot?.payment && <div className="space-y-1 border-t pt-2"><p><b>Montant reçu :</b> {formatCurrency(selected.snapshot.payment.amount)}</p><p><b>Montant en lettres :</b> {selected.snapshot.payment.amountInWords}</p><p><b>Total facture / payé / solde :</b> {formatCurrency(selected.snapshot.payment.invoiceTotal)} / {formatCurrency(selected.snapshot.payment.totalPaid)} / {formatCurrency(selected.snapshot.payment.balance)}</p><p><b>Motif :</b> {selected.snapshot.payment.reason}</p></div>}{selected.document_type === "contract" && <div className="space-y-1 border-t pt-2"><p><b>Acompte :</b> {formatCurrency(Number(selected.details.depositAmount || 0))}</p><p><b>Solde :</b> {formatCurrency(Number(selected.details.balanceAmount || 0))}</p><p><b>Calendrier :</b> {selected.details.schedule || "—"}</p><p><b>Début / durée :</b> {selected.details.startDate || "—"} / {selected.details.duration || "—"}</p><p><b>Clauses :</b> {selected.details.clauses || "—"}</p></div>}{selected.document_type === "reception" && <p><b>Réserves :</b> {selected.reservations || "—"}</p>}{selected.document_type === "handover" && <p><b>Destinataire :</b> {selected.details.recipientName || "—"}</p>}{selected.document_type === "special_situation" && <p><b>Situation :</b> {selected.details.situation || "—"} · {selected.details.actions || "—"}</p>}{selected.notes && <p><b>Observations :</b> {selected.notes}</p>}{selected.status === "signed" && <p className="border-t pt-2"><b>Signature :</b> {selected.client_signed_externally_at ? `client confirmée hors application le ${new Date(selected.client_signed_externally_at).toLocaleString("fr-FR")} par ${selected.client_signed_externally_by_name || "—"}; aucune image de signature client n’a été stockée` : `enregistrée manuellement le ${selected.signed_at ? new Date(selected.signed_at).toLocaleString("fr-FR") : "—"} par ${selected.signed_by_name || "—"}`}; le PDF ne comporte pas de signature numérique.</p>}</section>
+          {selected.status === "signed" && selected.document_type === "contract" && <section className="space-y-2 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
+            <h3 className="font-semibold">Traçabilité des signatures</h3>
+            <p><b>Client :</b> {selected.client_signed_externally_at
+              ? `signature confirmée hors application le ${new Date(selected.client_signed_externally_at).toLocaleString("fr-FR")} par ${selected.client_signed_externally_by_name || "—"}; aucune image stockée`
+              : (() => {
+                const signature = selected.signatureRecords?.find((record) => record.role === "client");
+                return signature ? `signature manuscrite enregistrée le ${new Date(signature.recorded_at).toLocaleString("fr-FR")}` : "signature non renseignée";
+              })()}</p>
+            <p><b>Entreprise :</b> {(() => {
+              const signature = selected.signatureRecords?.find((record) => record.role === "company");
+              return signature ? `signature enregistrée le ${new Date(signature.recorded_at).toLocaleString("fr-FR")} par ${signature.recorded_by_name || "—"}` : "signature non renseignée";
+            })()}</p>
+            <p className="text-xs text-[#73786f]">PDF final archivé le {selected.signed_at ? new Date(selected.signed_at).toLocaleString("fr-FR") : "—"}. Aucune vérification d’identité ou signature numérique n’est effectuée.</p>
+          </section>}
           {selected.document_type === "handover" && <HandoverItemsSummary details={selected.details} />}
           {selected.document_type === "reception" && <ReceptionItemsEditor
             quote={selected.snapshot?.quote}
@@ -3827,18 +3956,26 @@ function CommercialDocuments({ run }: {
             {selected.document_type === "reception" && <label className="block text-sm">Réserves<textarea value={selected.reservations} onChange={(event) => setSelected({ ...selected, reservations: event.target.value })} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" /></label>}
             <label className="block text-sm">Observations<textarea value={selected.notes} onChange={(event) => setSelected({ ...selected, notes: event.target.value })} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" /></label>
             <CommercialDetailsFields type={selected.document_type} details={selected.details} onChange={(key, value) => setSelected({ ...selected, details: { ...selected.details, [key]: value } })} />
-            <div className="flex flex-wrap gap-2"><button disabled={selected.document_type === "reception" && hasUnassessedReceptionItems(selected)} onClick={() => void finalize(selected)} className="min-h-10 bg-[#293b32] px-4 text-sm text-white disabled:opacity-50">{selected.document_type === "contract" ? "Préparer pour signature" : "Émettre"}</button><button onClick={() => void saveDraft(selected)} className="min-h-10 border px-4 text-sm">Enregistrer brouillon</button></div>
+            <CommercialCompanySignature
+              signerName={String(selected.details.companySignatory || "")}
+              signature={String(selected.details.companySignatureImage || "")}
+              configuredSignature={configuredCompanySignature}
+              onChange={(value) => setSelected({ ...selected, details: { ...selected.details, companySignatureImage: value || undefined } })}
+            />
           </div>}
           {selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.archived_at && <section className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
-              <div><h3 className="text-sm font-semibold">Signature de l’entreprise · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">Le contrat est figé. La signature du client sera recueillie plus tard, sur téléphone ou sur la copie imprimée.</p></div>
-              <button onClick={() => void preview(selected)} className="inline-flex min-h-9 items-center gap-2 border px-3 text-xs"><Eye size={14} />Prévisualiser le contrat</button>
+              <div><h3 className="text-sm font-semibold">Signatures du contrat · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">Le contrat est figé. Le client peut signer sur son téléphone ou sur la copie imprimée.</p></div>
             </div>
             <div className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-[#271f15] dark:text-amber-200">
-              L’application recueille uniquement la signature du représentant de l’entreprise. Le contrat restera « En attente de signature » pendant que le client signe à l’extérieur de l’application.
+              Un lien public à usage unique permet au client de dessiner sa signature. Vous pouvez aussi consigner une signature faite hors application, sans créer d’image.
             </div>
             {selected.signatureRecords?.some((signature) => signature.role === "client") && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#c6d1c7] bg-white p-3 text-sm dark:bg-[#1b221c]">
               <span><b>Signature client déjà enregistrée :</b> {selected.signatureRecords.find((signature) => signature.role === "client")?.signer_name}<span className="mt-1 block text-xs text-[#73786f]">Cette signature historique est conservée.</span></span>
+              <BadgeCheck size={18} className="text-emerald-700" />
+            </div>}
+            {selected.client_signed_externally_at && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#c6d1c7] bg-white p-3 text-sm dark:bg-[#1b221c]">
+              <span><b>Signature client consignée hors application</b><span className="mt-1 block text-xs text-[#73786f]">Confirmation enregistrée le {new Date(selected.client_signed_externally_at).toLocaleString("fr-FR")} par {selected.client_signed_externally_by_name || "—"} · aucune image de signature stockée.</span></span>
               <BadgeCheck size={18} className="text-emerald-700" />
             </div>}
             {(() => {
@@ -3848,20 +3985,26 @@ function CommercialDocuments({ run }: {
                 <BadgeCheck size={18} className="text-emerald-700" />
               </div>;
               return <div className="space-y-2">
+                {configuredCompanySignature && <label className="flex min-h-11 items-center gap-2 border border-[#e8e5de] bg-white px-3 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
+                  <input type="checkbox" checked={useConfiguredCompanySignature} onChange={(event) => {
+                    const checked = event.target.checked;
+                    setUseConfiguredCompanySignature(checked);
+                    setCompanySignature(checked ? configuredCompanySignature : "");
+                  }} />
+                  Utiliser la photo de signature configurée dans l’entreprise
+                </label>}
                 <SignatureCapture
                   key={`${selected.id}-company`}
                   signerName={String(selected.details.companySignatory || "")}
                   signature={companySignature}
-                  onChange={setCompanySignature}
-                  importedImage={importedSignature}
-                  onImport={importSignature}
+                  onChange={(value) => {
+                    setCompanySignature(value);
+                    if (!value) setUseConfiguredCompanySignature(false);
+                  }}
                 />
-                <button disabled={!companySignature} onClick={() => void recordCompanySignature(selected, companySignature)} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">
-                  Enregistrer la signature de l’entreprise
-                </button>
               </div>;
             })()}
-            <p className="text-[11px] leading-relaxed text-[#73786f]">Les signatures dessinées/importées et les noms sont déclaratifs : leur enregistrement ne vérifie pas l’identité ni le consentement.</p>
+            <p className="text-[11px] leading-relaxed text-[#73786f]">Les signatures dessinées ou déclarées et les noms sont conservés sans vérification d’identité ni de consentement.</p>
           </section>}
           {selected.document_type === "reception" && !selected.archived_at && <section className="space-y-3 border border-[#e8e5de] p-4 dark:border-[#2b342c]">
             <h3 className="text-sm font-semibold">Réserves et corrections</h3>
@@ -3892,18 +4035,39 @@ function CommercialDocuments({ run }: {
             </div>)}
             {!selected.reservationsList?.length && <p className="text-xs text-[#85877f]">Aucune réserve structurée.</p>}
           </section>}
-          {selected.status === "signed" && !selected.archived_at && <button onClick={() => void createAmendment(selected)} className="min-h-10 border px-4 text-sm">Créer un avenant</button>}
-          {selected.document_type === "contract" && selected.status === "signed" && <button onClick={() => void download(selected)} className="inline-flex min-h-10 items-center gap-2 border border-[#c6d1c7] px-4 text-sm"><Download size={15} />Télécharger le PDF final archivé</button>}
-          {selected.status !== "cancelled" && !selected.archived_at && <button onClick={() => void cancelDocument(selected)} className="min-h-10 border px-4 text-sm">Annuler le document</button>}
-          {selected.archived_at
-            ? <>
-              <button onClick={() => void restoreDocument(selected)} className="min-h-10 border px-4 text-sm">Restaurer le document</button>
-              <button onClick={() => void permanentlyDeleteDocument(selected)} className="min-h-10 border border-red-200 px-4 text-sm text-red-700 dark:border-red-900 dark:text-red-300">Supprimer définitivement</button>
-            </>
-            : <button onClick={() => void archiveDocument(selected)} className="min-h-10 border px-4 text-sm">Archiver le document</button>}
           {selected.parent_document_id && <p className="text-xs">Avenant du document #{selected.parent_document_id} · {selected.amendment_reason}</p>}
           {selected.printed_at && <p className="text-xs"><b>Imprimé le</b> {new Date(selected.printed_at).toLocaleString("fr-FR")}</p>}
           <section><h3 className="mb-2 text-sm font-semibold">Historique, versions et preuves PDF</h3><div className="space-y-2 text-xs">{selected.versions?.map((version) => <p key={version.version}>Version {version.version} · {new Date(version.created_at).toLocaleString("fr-FR")}</p>)}{selected.artifacts?.map((artifact) => <div key={artifact.id} className="flex flex-wrap items-center gap-2 border-t pt-2"><span>{artifact.artifact_type} · {artifact.filename} · SHA-256 {artifact.sha256.slice(0, 16)}…</span>{artifact.artifact_type !== "signed" && <button onClick={() => void downloadArtifact(artifact.id, artifact.filename)} className="border px-2 py-1">Télécharger l’archive</button>}<button onClick={() => void verifyArtifact(artifact.id)} className="border px-2 py-1">Vérifier</button></div>)}{selected.history?.map((entry, index) => <p key={`${entry.action}-${index}`}>{entry.action} · {new Date(entry.created_at).toLocaleString("fr-FR")}</p>)}</div></section>
+          <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-4 border-t border-[#e8e5de] bg-[#fbfaf7]/95 p-3 backdrop-blur dark:border-[#2b342c] dark:bg-[#171d18]/95 sm:-mx-6 sm:-mb-6 sm:p-4">
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => void preview(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs"><Eye size={14} />Aperçu</button>
+              <button onClick={() => void download(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs"><Download size={14} />Télécharger</button>
+              <button onClick={() => print(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs"><Printer size={14} />Imprimer</button>
+              {selected.status === "draft" && !selected.archived_at && <>
+                <button disabled={selected.document_type === "reception" && hasUnassessedReceptionItems(selected)} onClick={() => void finalize(selected)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50">{selected.document_type === "contract" ? "Préparer pour signature" : "Émettre"}</button>
+                <button onClick={() => void saveDraft(selected)} className="min-h-10 border px-3 text-xs">Enregistrer le brouillon</button>
+              </>}
+              {selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.archived_at && <>
+                {!selected.signatureRecords?.some((signature) => signature.role === "company") && <button disabled={!companySignature} onClick={() => void recordCompanySignature(selected, companySignature)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50">Enregistrer la signature entreprise</button>}
+                {!selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <button disabled={signingLinkBusy} onClick={() => void createClientSigningLink(selected)} className="min-h-10 border border-[#c6d1c7] px-3 text-xs">{signingLinkBusy ? "Création…" : "Créer un lien client"}</button>}
+                {!selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <button onClick={() => void recordExternalClientSignature(selected)} className="min-h-10 border px-3 text-xs">Client signé hors application</button>}
+                {selected.signatureRecords?.some((signature) => signature.role === "company") && (selected.signatureRecords?.some((signature) => signature.role === "client") || Boolean(selected.client_signed_externally_at)) && <button onClick={() => void finalizeContract(selected)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white">Finaliser et archiver</button>}
+                <button onClick={() => void openDocument(selected)} className="min-h-10 border px-3 text-xs">Actualiser</button>
+              </>}
+              {selected.status === "signed" && !selected.archived_at && <button onClick={() => void createAmendment(selected)} className="min-h-10 border px-3 text-xs">Créer un avenant</button>}
+              {selected.status !== "cancelled" && !selected.archived_at && <button onClick={() => void cancelDocument(selected)} className="min-h-10 border px-3 text-xs">Annuler</button>}
+              {selected.archived_at
+                ? <>
+                  <button onClick={() => void restoreDocument(selected)} className="min-h-10 border px-3 text-xs">Restaurer</button>
+                  <button onClick={() => void permanentlyDeleteDocument(selected)} className="min-h-10 border border-red-200 px-3 text-xs text-red-700 dark:border-red-900 dark:text-red-300">Supprimer définitivement</button>
+                </>
+                : <button onClick={() => void archiveDocument(selected)} className="min-h-10 border px-3 text-xs">Archiver</button>}
+            </div>
+            {signingLink && !selected.archived_at && selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
+              <span className="min-w-0 flex-1 break-all">{signingLink.url}<span className="mt-1 block text-[#73786f]">Expire le {new Date(signingLink.expiresAt).toLocaleString("fr-FR")} · utilisable une seule fois</span></span>
+              <button onClick={() => void copyClientSigningLink()} className="min-h-9 border px-3">Copier le lien</button>
+            </div>}
+          </div>
         </>}
       </DialogContent>
     </Dialog>
@@ -3926,6 +4090,12 @@ function CommercialDocuments({ run }: {
       <DialogContent className="flex h-[92dvh] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-5xl flex-col overflow-hidden border-0 bg-[#303436] p-0 text-white">
         <DialogHeader className="shrink-0 border-b border-white/10 px-4 py-3 pr-14"><DialogTitle className="text-sm">{pdfPreview?.filename}</DialogTitle></DialogHeader>
         {pdfPreview && <PdfDocumentViewer url={pdfPreview.url} />}
+        {pdfPreview && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-white/10 bg-[#303436] p-3">
+          <button onClick={closePdfPreview} className="min-h-10 border border-white/20 px-3 text-xs">{pdfPreview.item.status === "draft" && !pdfPreview.item.archived_at ? "Modifier le brouillon" : "Détails"}</button>
+          <button onClick={() => print(pdfPreview.item)} className="min-h-10 border border-white/20 px-3 text-xs">Imprimer</button>
+          <button onClick={() => void download(pdfPreview.item)} className="min-h-10 border border-white/20 px-3 text-xs">Télécharger</button>
+          {pdfPreview.item.status === "draft" && !pdfPreview.item.archived_at && <button onClick={() => { const item = pdfPreview.item; closePdfPreview(); void finalize(item); }} className="min-h-10 bg-[#c4a26a] px-3 text-xs font-semibold text-[#1b211d]">{pdfPreview.item.document_type === "contract" ? "Préparer pour signature" : "Émettre"}</button>}
+        </div>}
       </DialogContent>
     </Dialog>
   </>;
@@ -4134,7 +4304,7 @@ function Invoices({
             className="w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] py-2.5 pl-9 pr-3 text-sm"
           />
         </label>
-        <select
+        <SearchableSelect
           value={status}
           onChange={(event) => setStatus(event.target.value)}
           className="border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"
@@ -4146,7 +4316,7 @@ function Invoices({
               <option key={value}>{value}</option>
             ),
           )}
-        </select>
+        </SearchableSelect>
       </div>
 
 
@@ -4158,7 +4328,7 @@ function Invoices({
             <DialogDescription className="text-sm text-[#72766e] dark:text-[#aab3a8]">Choisissez un devis accepté. Le serveur reprend ses lignes et recalcule le total avant émission.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 px-5 py-5 sm:px-7">
-            <label className="block text-sm font-medium text-[#49524c] dark:text-[#ccd3cb]">Devis accepté<select value={selectedQuoteId} onChange={(event) => { setSelectedQuoteId(event.target.value); setConfirmEmission(false); }} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3 text-sm"><option value="">Sélectionner un devis</option>{acceptedQuotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {formatCurrency(quote.totals.total)}</option>)}</select></label>
+            <label className="block text-sm font-medium text-[#49524c] dark:text-[#ccd3cb]">Devis accepté<SearchableSelect value={selectedQuoteId} onChange={(event) => { setSelectedQuoteId(event.target.value); setConfirmEmission(false); }} className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-3 text-sm"><option value="">Sélectionner un devis</option>{acceptedQuotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {formatCurrency(quote.totals.total)}</option>)}</SearchableSelect></label>
             {loadingAcceptedQuotes && <p className="text-xs text-[#85877f] dark:text-[#96a094]">Chargement des devis acceptés…</p>}
             {!loadingAcceptedQuotes && !acceptedQuotes.length && <p className="border border-dashed border-[#d8d5cc] dark:border-[#3a443b] p-5 text-center text-sm text-[#72766e] dark:text-[#aab3a8]">Aucun devis accepté disponible pour la facturation.</p>}
             {selectedQuote && <section className="border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-semibold">{selectedQuote.customer.name}</p><p className="mt-1 text-xs text-[#72766e] dark:text-[#aab3a8]">{selectedQuote.number} · {selectedQuote.project.location}</p></div><Status status={selectedQuote.status} /></div><div className="mt-4 space-y-2 border-t border-[#efede7] dark:border-[#262e27] pt-3">{selectedQuote.items.map((item, index) => <div key={item.key || `${item.label}-${index}`} className="flex justify-between gap-4 text-xs"><span>{item.label} · {item.quantity} {item.unit}</span><span className="font-medium">{formatCurrency(item.amount)}</span></div>)}</div><div className="mt-3 flex justify-between border-t border-[#efede7] dark:border-[#262e27] pt-3 text-sm font-semibold"><span>Total recalculé à l’émission</span><span>{formatCurrency(selectedQuote.totals.total)}</span></div></section>}
@@ -4332,7 +4502,7 @@ function Invoices({
                 />
                 <label className="block text-sm font-medium text-[#49524c] dark:text-[#ccd3cb]">
                   Mode de paiement
-                  <select
+                  <SearchableSelect
                     value={method}
                     onChange={(event) => setMethod(event.target.value)}
                     className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"
@@ -4347,15 +4517,15 @@ function Invoices({
                     ].map((value) => (
                       <option key={value}>{value}</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </label>
                 <Field
-                  label="Référence (facultatif)"
+                  label="Référence"
                   value={reference}
                   onChange={setReference}
                   autocomplete="off"
                 />
-                <button className="mt-2 w-full bg-[#293b32] dark:bg-[#2f4438] px-4 py-3 text-sm font-semibold text-white">
+                <button className="sticky bottom-0 z-20 mt-2 w-full bg-[#293b32]/95 dark:bg-[#2f4438]/95 px-4 py-3 text-sm font-semibold text-white shadow-[0_-8px_20px_rgba(30,40,32,0.08)] backdrop-blur">
                   Enregistrer le paiement
                 </button>
               </div>
@@ -4391,7 +4561,7 @@ function Invoices({
             <label className="block space-y-1 text-xs"><span>Remise globale conservée / corrigée (FCFA)</span><NumericInput required min="0" max={correctionSubtotal} step="1" value={correctionDiscount} onChange={(event) => setCorrectionDiscount(event.target.value)} className="h-10 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3" /></label>
             <label className="block space-y-1 text-xs"><span>Motif de rectification</span><textarea required minLength={3} maxLength={1000} value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} rows={3} className="w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] p-3" /></label>
             <div className="flex items-center justify-between border-t border-[#e8e5de] dark:border-[#2b342c] pt-3 text-sm"><span>Nouveau total</span><strong>{formatCurrency(correctionTotal)}</strong></div>
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setCorrectionFor(null)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button type="submit" disabled={!correctionReason.trim() || Number(correctionDiscount) > correctionSubtotal || correctionTotal < correctionFor.paid} className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer la facture rectificative</button></div>
+            <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => setCorrectionFor(null)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button type="submit" disabled={!correctionReason.trim() || Number(correctionDiscount) > correctionSubtotal || correctionTotal < correctionFor.paid} className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer la facture rectificative</button></StickyFormActions>
           </form>}
         </DialogContent>
       </Dialog>
@@ -4521,8 +4691,8 @@ function SettingsForm({
     description: "Description courte",
     sector: "Secteur d'activité",
     slogan: "Slogan",
-    rccm: "RCCM (facultatif)",
-    ninea: "NINEA (facultatif)",
+    rccm: "RCCM",
+    ninea: "NINEA",
     otherId: "Autre identifiant",
     phone: "Téléphone",
     secondaryPhone: "Téléphone secondaire",
@@ -4550,10 +4720,10 @@ function SettingsForm({
     bankName: "Nom de la banque",
     accountHolder: "Nom du titulaire du compte",
     rib: "RIB",
-    iban: "IBAN (facultatif)",
-    bic: "Code BIC/SWIFT (facultatif)",
-    cashNote: "Texte affiché pour les espèces (facultatif)",
-    checkNote: "Texte affiché pour les chèques (facultatif)",
+    iban: "IBAN",
+    bic: "Code BIC/SWIFT",
+    cashNote: "Texte affiché pour les espèces",
+    checkNote: "Texte affiché pour les chèques",
   };
   const fileUpload = async (field: string, file?: File) => {
     if (!file) return;
@@ -4889,12 +5059,14 @@ function SettingsForm({
             </div>
           </section>
         )}
+        <StickyFormActions className="justify-end px-0">
         <button
           disabled={busy}
           className="bg-[#293b32] dark:bg-[#2f4438] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
         >
           Enregistrer la configuration
         </button>
+        </StickyFormActions>
       </form>
     </>
   );
@@ -5141,6 +5313,7 @@ function Pricing({
         <Field
           label="Prestation"
           value={item.name}
+          required
           onChange={(name) =>
             setItems((rows) =>
               rows.map((row) =>
@@ -5153,6 +5326,7 @@ function Pricing({
           label={`Prix (${item.unit})`}
           type="number"
           value={item.rate}
+          required
           onChange={(value) =>
             setItems((rows) =>
               rows.map((row) =>
@@ -5165,7 +5339,7 @@ function Pricing({
         />
         <label className="text-sm font-medium text-[#49524c] dark:text-[#ccd3cb]">
           Calcul
-          <select
+          <SearchableSelect
             value={item.calculation}
             onChange={(event) =>
               setItems((rows) =>
@@ -5181,7 +5355,7 @@ function Pricing({
             <option value="area">Surface</option>
             <option value="linear">Linéaire</option>
             <option value="fixed">Forfait</option>
-          </select>
+          </SearchableSelect>
         </label>
         <label className="flex items-center gap-2 pb-3 text-sm">
           <input
@@ -5305,6 +5479,7 @@ function Pricing({
           <Field
             label="Nom de la zone"
             value={zoneDraft.name}
+            required
             onChange={(name) => setZoneDraft((current) => ({ ...current, name }))}
             placeholder="Ex. Thiès"
           />
@@ -5312,6 +5487,7 @@ function Pricing({
             label="Prix du déplacement (FCFA)"
             type="number"
             value={zoneDraft.rate}
+            required
             onChange={(rate) => setZoneDraft((current) => ({ ...current, rate }))}
           />
           <button className="h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-xs font-semibold text-white">
@@ -5331,6 +5507,7 @@ function Pricing({
               <Field
                 label="Zone"
                 value={zone.name}
+                required
                 onChange={(name) =>
                   setZones((rows) => rows.map((row) => (row.id === zone.id ? { ...row, name } : row)))
                 }
@@ -5339,6 +5516,7 @@ function Pricing({
                 label="Prix (FCFA)"
                 type="number"
                 value={zone.rate}
+                required
                 onChange={(rate) =>
                   setZones((rows) => rows.map((row) => (row.id === zone.id ? { ...row, rate: Number(rate) } : row)))
                 }
@@ -5388,13 +5566,13 @@ function Pricing({
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm font-medium">
                   Unité
-                  <select className={inputClass} value={pricingEditDraft.unit} onChange={(event) => setPricingEditDraft({ ...pricingEditDraft, unit: event.target.value })}>
+                  <SearchableSelect className={inputClass} value={pricingEditDraft.unit} onChange={(event) => setPricingEditDraft({ ...pricingEditDraft, unit: event.target.value })}>
                     <option value="m²">m²</option>
                     <option value="ml">Mètre linéaire</option>
                     <option value="forfait">Forfait</option>
                     <option value="unité">Unité</option>
                     <option value="heure">Heure</option>
-                  </select>
+                  </SearchableSelect>
                 </label>
                 <label className="text-sm font-medium">
                   Prix (FCFA)
@@ -5402,11 +5580,11 @@ function Pricing({
                 </label>
                 <label className="text-sm font-medium">
                   Mode de calcul
-                  <select className={inputClass} value={pricingEditDraft.calculation} onChange={(event) => setPricingEditDraft({ ...pricingEditDraft, calculation: event.target.value })}>
+                  <SearchableSelect className={inputClass} value={pricingEditDraft.calculation} onChange={(event) => setPricingEditDraft({ ...pricingEditDraft, calculation: event.target.value })}>
                     <option value="area">Surface (m²)</option>
                     <option value="linear">Linéaire (ml)</option>
                     <option value="fixed">Forfait</option>
-                  </select>
+                  </SearchableSelect>
                 </label>
                 <label className="flex items-center gap-2 pt-6 text-sm">
                   <input type="checkbox" checked={pricingEditDraft.active} onChange={(event) => setPricingEditDraft({ ...pricingEditDraft, active: event.target.checked })} />
@@ -5414,10 +5592,10 @@ function Pricing({
                 </label>
               </div>
               <p className="border-t border-[#e8e5de] dark:border-[#2b342c] pt-3 text-xs text-[#85877f] dark:text-[#96a094]">Identifiant : {editingPricingKey}</p>
-              <div className="flex justify-end gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] pt-4">
+              <StickyFormActions className="justify-end px-0">
                 <button type="button" onClick={() => { setEditingPricingKey(null); setPricingEditDraft(null); }} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button>
                 <button disabled={!pricingEditDraft.name.trim() || pricingEditDraft.rate === "" || Number(pricingEditDraft.rate) < 0} className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white disabled:opacity-50">Enregistrer</button>
-              </div>
+              </StickyFormActions>
             </form>
           )}
         </DialogContent>
@@ -5476,7 +5654,7 @@ function Pricing({
               </label>
               <label className="text-sm font-medium">
                 Unité
-                <select
+                <SearchableSelect
                   className={inputClass}
                   value={draft.unit}
                   onChange={(event) =>
@@ -5488,7 +5666,7 @@ function Pricing({
                   <option value="forfait">Forfait</option>
                   <option value="unité">Unité</option>
                   <option value="heure">Heure</option>
-                </select>
+                </SearchableSelect>
               </label>
               <label className="text-sm font-medium">
                 Prix (FCFA)
@@ -5507,7 +5685,7 @@ function Pricing({
               </label>
               <label className="text-sm font-medium">
                 Mode de calcul
-                <select
+                <SearchableSelect
                   className={inputClass}
                   value={draft.calculation}
                   onChange={(event) =>
@@ -5517,7 +5695,7 @@ function Pricing({
                   <option value="area">Surface (m²)</option>
                   <option value="linear">Linéaire (ml)</option>
                   <option value="fixed">Forfait</option>
-                </select>
+                </SearchableSelect>
               </label>
               <label className="flex items-center gap-2 pt-6 text-sm">
                 <input
@@ -5542,7 +5720,7 @@ function Pricing({
                 {items.find((item) => item.key === draft.key)?.name} ».
               </p>
             )}
-            <div className="flex justify-end gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] pt-4">
+            <StickyFormActions className="justify-end px-0">
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
@@ -5556,7 +5734,7 @@ function Pricing({
               >
                 Créer le tarif
               </button>
-            </div>
+            </StickyFormActions>
           </form>
         </DialogContent>
       </Dialog>
@@ -5665,14 +5843,14 @@ function SupplementalServices({ run }: {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-medium">Nom<input required maxLength={160} className={inputClass} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
             <label className="text-sm font-medium">Prix<NumericInput required min="0" max="1000000000" className={inputClass} value={draft.price} onChange={(event) => setDraft({ ...draft, price: Number(event.target.value) })} /></label>
-            <label className="text-sm font-medium">Unité<select className={inputClass} value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value })}><option value="forfait">Forfait</option><option value="m²">m²</option><option value="unité">Unité</option><option value="ml">Mètre linéaire</option><option value="heure">Heure</option></select></label>
-            <label className="text-sm font-medium">Mode de calcul<select className={inputClass} value={draft.pricingType} onChange={(event) => setDraft({ ...draft, pricingType: event.target.value as SupplementalServiceAdmin["pricingType"] })}><option value="fixed">Forfait</option><option value="area">Surface (m²)</option><option value="unit">À l’unité</option><option value="quantity_unit">Quantité × prix unitaire</option></select></label>
-            <label className="text-sm font-medium">Ordre d’affichage<NumericInput className={inputClass} value={draft.sortOrder} onChange={(event) => setDraft({ ...draft, sortOrder: Number(event.target.value) })} /></label>
+            <label className="text-sm font-medium">Unité<SearchableSelect className={inputClass} value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value })}><option value="forfait">Forfait</option><option value="m²">m²</option><option value="unité">Unité</option><option value="ml">Mètre linéaire</option><option value="heure">Heure</option></SearchableSelect></label>
+            <label className="text-sm font-medium">Mode de calcul<SearchableSelect className={inputClass} value={draft.pricingType} onChange={(event) => setDraft({ ...draft, pricingType: event.target.value as SupplementalServiceAdmin["pricingType"] })}><option value="fixed">Forfait</option><option value="area">Surface (m²)</option><option value="unit">À l’unité</option><option value="quantity_unit">Quantité × prix unitaire</option></SearchableSelect></label>
+            <label className="text-sm font-medium"><OptionalLabel>Ordre d’affichage</OptionalLabel><NumericInput className={inputClass} value={draft.sortOrder} onChange={(event) => setDraft({ ...draft, sortOrder: Number(event.target.value) })} /></label>
             <label className="flex items-center gap-2 pt-6 text-sm"><input type="checkbox" checked={draft.active} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} />Afficher dans le calculateur public</label>
           </div>
-          <label className="block text-sm font-medium">Description<textarea maxLength={1500} rows={3} className={inputClass} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
-          <div className="flex flex-wrap items-center gap-3">{draft.photoAssetId && <p className="text-xs text-[#72766e] dark:text-[#aab3a8]">Photo sélectionnée #{draft.photoAssetId}</p>}<label className="inline-flex min-h-10 cursor-pointer items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Upload size={14} />{draft.photoAssetId ? "Remplacer la photo" : "Ajouter une photo"}<input type="file" accept="image/png,image/jpeg,image/webp,image/avif" className="sr-only" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>{draft.photoAssetId && <button type="button" onClick={() => setDraft({ ...draft, photoAssetId: null })} className="text-xs text-[#8a4d43] dark:text-[#e08b7d]">Retirer la photo</button>}</div>
-          <div className="flex justify-end gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] pt-4"><button type="button" onClick={() => setEditorOpen(false)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">{editingId ? "Enregistrer" : "Créer la prestation"}</button></div>
+          <label className="block text-sm font-medium"><OptionalLabel>Description</OptionalLabel><textarea maxLength={1500} rows={3} className={inputClass} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
+          <div className="flex flex-wrap items-center gap-3">{draft.photoAssetId && <p className="text-xs text-[#72766e] dark:text-[#aab3a8]">Photo sélectionnée #{draft.photoAssetId}</p>}<label className="inline-flex min-h-10 cursor-pointer items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Upload size={14} />{draft.photoAssetId ? "Remplacer la photo" : "Ajouter une photo"} <span className="text-[#85877f]">(optionnel)</span><input type="file" accept="image/png,image/jpeg,image/webp,image/avif" className="sr-only" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>{draft.photoAssetId && <button type="button" onClick={() => setDraft({ ...draft, photoAssetId: null })} className="text-xs text-[#8a4d43] dark:text-[#e08b7d]">Retirer la photo</button>}</div>
+          <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => setEditorOpen(false)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">{editingId ? "Enregistrer" : "Créer la prestation"}</button></StickyFormActions>
         </form>
       </DialogContent>
     </Dialog>

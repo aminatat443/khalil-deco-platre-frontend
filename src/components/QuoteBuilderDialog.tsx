@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import {
   ArrowDown,
   ArrowLeft,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { api, formatCurrency } from "@/lib/api";
 import NumericInput from "@/components/NumericInput";
+import { OptionalLabel } from "@/components/FormHelpers";
 import {
   Dialog,
   DialogContent,
@@ -313,13 +315,13 @@ export default function QuoteBuilderDialog({
               <label className={labelClass}>WhatsApp *
                 <input className={inputClass} type="tel" inputMode="tel" autoComplete="tel" value={customer.whatsapp} onChange={(event) => setCustomer({ ...customer, whatsapp: event.target.value })} required />
               </label>
-              <label className={labelClass}>E-mail
+              <label className={labelClass}><OptionalLabel>E-mail</OptionalLabel>
                 <input className={inputClass} type="email" value={customer.email} onChange={(event) => setCustomer({ ...customer, email: event.target.value })} />
               </label>
               <label className={labelClass}>Adresse du chantier *
                 <input className={inputClass} value={customer.location} onChange={(event) => setCustomer({ ...customer, location: event.target.value })} required />
               </label>
-              <label className={`${labelClass} sm:col-span-2`}>Notes
+              <label className={`${labelClass} sm:col-span-2`}><OptionalLabel>Notes</OptionalLabel>
                 <textarea className={`${inputClass} min-h-20`} value={customer.notes} onChange={(event) => setCustomer({ ...customer, notes: event.target.value })} />
               </label>
             </div>
@@ -372,9 +374,9 @@ export default function QuoteBuilderDialog({
                       {apartment.rooms.map((room) => (
                         <div key={room.id} className="grid gap-3 border border-[#e8e5de] dark:border-[#2b342c] p-3 sm:grid-cols-2 lg:grid-cols-4">
                           <label className={labelClass}>Type de pièce
-                            <select className={inputClass} value={room.type} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, type: event.target.value, name: event.target.value === "Autre" ? "" : `${event.target.value} ${apartment.rooms.filter((entry) => entry.type === event.target.value).findIndex((entry) => entry.id === room.id) + 1}` }))}>
+                            <SearchableSelect className={inputClass} value={room.type} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, type: event.target.value, name: event.target.value === "Autre" ? "" : `${event.target.value} ${apartment.rooms.filter((entry) => entry.type === event.target.value).findIndex((entry) => entry.id === room.id) + 1}` }))}>
                               {roomTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-                            </select>
+                            </SearchableSelect>
                           </label>
                           <label className={labelClass}>Nom de la pièce
                             <input className={inputClass} value={room.name} placeholder={room.type === "Autre" ? "Nom personnalisé" : room.type} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, name: event.target.value }))} required />
@@ -383,10 +385,10 @@ export default function QuoteBuilderDialog({
                             <NumericInput className={inputClass} min="0.1" step="0.1" value={room.area} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, area: event.target.value === "" ? "" : Number(event.target.value) }))} required />
                           </label>
                           <label className={labelClass}>Type de plafond
-                            <select className={inputClass} value={room.ceilingTypeKey} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, ceilingTypeKey: event.target.value }))} required>
+                            <SearchableSelect className={inputClass} value={room.ceilingTypeKey} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, ceilingTypeKey: event.target.value }))} required>
                               <option value="">Choisir un tarif</option>
                               {areaPrices.map((price) => <option key={price.key} value={price.key}>{price.name} · {formatCurrency(price.rate)}/m²</option>)}
-                            </select>
+                            </SearchableSelect>
                           </label>
                           <p className="text-xs font-medium text-[#815d3e] sm:col-span-2">Montant estimé : {formatCurrency(Number(room.area || 0) * (areaPrices.find((price) => price.key === room.ceilingTypeKey)?.rate || 0))}</p>
                           <button type="button" onClick={() => updateApartment(floor.id, apartment.id, (current) => ({ ...current, rooms: current.rooms.filter((entry) => entry.id !== room.id) }))} className="inline-flex min-h-9 items-center justify-center gap-2 border border-[#ead6d1] px-3 text-xs text-[#8a4d43] lg:col-start-4"><Trash2 size={14} /> Supprimer la pièce</button>
@@ -422,10 +424,10 @@ export default function QuoteBuilderDialog({
                         <NumericInput className={inputClass} min="0.1" step="0.1" value={room.bathroom.area} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, bathroom: current.bathroom ? { ...current.bathroom, area: event.target.value === "" ? "" : Number(event.target.value) } : undefined }))} required />
                       </label>
                       <label className={labelClass}>Type de plafond
-                        <select className={inputClass} value={room.bathroom.ceilingTypeKey} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, bathroom: current.bathroom ? { ...current.bathroom, ceilingTypeKey: event.target.value } : undefined }))} required>
+                        <SearchableSelect className={inputClass} value={room.bathroom.ceilingTypeKey} onChange={(event) => updateRoom(floor.id, apartment.id, room.id, (current) => ({ ...current, bathroom: current.bathroom ? { ...current.bathroom, ceilingTypeKey: event.target.value } : undefined }))} required>
                           <option value="">Choisir un tarif</option>
                           {areaPrices.map((price) => <option key={price.key} value={price.key}>{price.name} · {formatCurrency(price.rate)}/m²</option>)}
-                        </select>
+                        </SearchableSelect>
                       </label>
                       <p className="self-end pb-2 text-xs font-medium text-[#815d3e]">Montant estimé : {formatCurrency(Number(room.bathroom.area || 0) * (areaPrices.find((price) => price.key === room.bathroom?.ceilingTypeKey)?.rate || 0))}</p>
                     </div>
@@ -455,10 +457,10 @@ export default function QuoteBuilderDialog({
                     {price.key === "transport" && options.transport > 0 && (
                       <div className="space-y-3 border border-[#efede7] dark:border-[#262e27] p-3">
                         <label className={labelClass}>Zone de déplacement
-                          <select className={inputClass} value={transportZone} onChange={(event) => setTransportZone(event.target.value as "dakar" | "hors_dakar")}>
+                          <SearchableSelect className={inputClass} value={transportZone} onChange={(event) => setTransportZone(event.target.value as "dakar" | "hors_dakar")}>
                             <option value="dakar">Dakar · {formatCurrency(transportRate)}</option>
                             <option value="hors_dakar">Hors Dakar</option>
-                          </select>
+                          </SearchableSelect>
                         </label>
                         {transportZone === "hors_dakar" && (
                           <div className="space-y-3">
@@ -469,10 +471,10 @@ export default function QuoteBuilderDialog({
                             {transportMode === "zone" ? (
                               transportZones.length > 0 ? (
                                 <label className={labelClass}>Zone hors Dakar
-                                  <select className={inputClass} value={transportZoneId ?? ""} onChange={(event) => setTransportZoneId(event.target.value ? Number(event.target.value) : null)}>
+                                  <SearchableSelect className={inputClass} value={transportZoneId ?? ""} onChange={(event) => setTransportZoneId(event.target.value ? Number(event.target.value) : null)}>
                                     <option value="">Choisir une zone</option>
                                     {transportZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name} · {formatCurrency(zone.rate)}</option>)}
-                                  </select>
+                                  </SearchableSelect>
                                 </label>
                               ) : (
                                 <p className="text-xs text-[#85877f] dark:text-[#96a094]">Aucune zone configurée : ajoutez vos zones dans « Tarifs du calculateur » ou choisissez un prix personnalisé.</p>
@@ -496,7 +498,7 @@ export default function QuoteBuilderDialog({
                     {additionalServices[service.id] > 0 && !["fixed", "area"].includes(service.pricingType) && <NumericInput aria-label={`Quantité ${service.name}`} className="w-24 border border-[#dedbd3] px-2 py-1.5" min="0.1" step="0.1" value={additionalServices[service.id]} onChange={(event) => setAdditionalServices((current) => ({ ...current, [service.id]: Number(event.target.value) }))} />}
                   </label>
                 ))}
-                <label className={labelClass}>Remise (FCFA)
+                <label className={labelClass}><OptionalLabel>Remise (FCFA)</OptionalLabel>
                   <NumericInput className={inputClass} min="0" value={discount} onChange={(event) => setDiscount(Number(event.target.value))} />
                 </label>
               </section>

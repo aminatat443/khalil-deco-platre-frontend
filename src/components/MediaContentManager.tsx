@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { api, apiUrl } from "@/lib/api";
 import NumericInput from "@/components/NumericInput";
+import { OptionalLabel, StickyFormActions } from "@/components/FormHelpers";
 import { useConfirm } from "@/components/confirm-dialog";
 import MediaUploadField, { type MediaAsset } from "@/components/MediaUploadField";
 import {
@@ -199,7 +201,7 @@ export default function MediaContentManager({ run }: Props) {
             />
           </label>
           <label className="block text-xs font-medium">
-            Description
+            <OptionalLabel>Description</OptionalLabel>
             <textarea
               maxLength={500}
               className={`${inputClass} min-h-20`}
@@ -220,7 +222,7 @@ export default function MediaContentManager({ run }: Props) {
           />
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-medium">
-              Texte du bouton
+              <OptionalLabel>Texte du bouton</OptionalLabel>
               <input
                 maxLength={80}
                 className={inputClass}
@@ -231,7 +233,7 @@ export default function MediaContentManager({ run }: Props) {
               />
             </label>
             <label className="block text-xs font-medium">
-              Lien du bouton
+              <OptionalLabel>Lien du bouton</OptionalLabel>
               <input
                 maxLength={300}
                 className={inputClass}
@@ -242,7 +244,7 @@ export default function MediaContentManager({ run }: Props) {
               />
             </label>
             <label className="block text-xs font-medium">
-              Ordre
+              <OptionalLabel>Ordre</OptionalLabel>
               <NumericInput
                 className={inputClass}
                 value={slide.sortOrder}
@@ -262,7 +264,7 @@ export default function MediaContentManager({ run }: Props) {
               Publié
             </label>
           </div>
-          <div className="flex gap-2">
+          <StickyFormActions className="justify-start px-0">
             <button className="bg-[#293b32] dark:bg-[#2f4438] px-4 py-2.5 text-xs font-semibold text-white">
               {slideId ? "Enregistrer les modifications" : "Ajouter au Hero"}
             </button>
@@ -280,7 +282,7 @@ export default function MediaContentManager({ run }: Props) {
                 Annuler
               </button>
             )}
-          </div>
+          </StickyFormActions>
         </form>
           </DialogContent>
         </Dialog>
@@ -397,7 +399,7 @@ export default function MediaContentManager({ run }: Props) {
             />
           </label>
           <label className="block text-xs font-medium">
-            Description
+            <OptionalLabel>Description</OptionalLabel>
             <textarea
               className={`${inputClass} min-h-20`}
               value={project.description}
@@ -409,13 +411,13 @@ export default function MediaContentManager({ run }: Props) {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-medium">
               Catégorie
-            <select required className={inputClass} value={project.category} onChange={(event) => updateProject("category", event.target.value)}>
+            <SearchableSelect required className={inputClass} value={project.category} onChange={(event) => updateProject("category", event.target.value)}>
               <option value="">Choisir un type de plafond</option>
               {realizationCategories.map((category) => <option key={category} value={category}>{category}</option>)}
-            </select>
+            </SearchableSelect>
             </label>
             <label className="block text-xs font-medium">
-              Localisation
+              <OptionalLabel>Localisation</OptionalLabel>
               <input
                 className={inputClass}
                 value={project.location}
@@ -425,7 +427,7 @@ export default function MediaContentManager({ run }: Props) {
               />
             </label>
             <label className="block text-xs font-medium">
-              Date
+              <OptionalLabel>Date</OptionalLabel>
               <input
                 type="date"
                 className={inputClass}
@@ -467,6 +469,7 @@ export default function MediaContentManager({ run }: Props) {
             onChange={(ids) => updateProject("gallery", ids)}
             onUploaded={mergeUploadedAssets}
             multiple
+            optional
             kind="image"
             hint="Plusieurs fichiers peuvent être ajoutés les uns après les autres."
           />
@@ -480,7 +483,7 @@ export default function MediaContentManager({ run }: Props) {
             />
             Publié sur le site
           </label>
-          <div className="flex gap-2">
+          <StickyFormActions className="justify-start px-0">
             <button className="flex items-center gap-2 bg-[#293b32] dark:bg-[#2f4438] px-4 py-2.5 text-xs font-semibold text-white">
               <Plus size={14} />
               {projectId ? "Enregistrer" : "Ajouter la réalisation"}
@@ -499,7 +502,7 @@ export default function MediaContentManager({ run }: Props) {
                 Annuler
               </button>
             )}
-          </div>
+          </StickyFormActions>
         </form>
           </DialogContent>
         </Dialog>
