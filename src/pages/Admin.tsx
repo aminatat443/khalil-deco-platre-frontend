@@ -2976,8 +2976,8 @@ const commercialDocumentFields: Record<CommercialDocument["document_type"], Comm
   contract: [
     { key: "depositAmount", label: "Acompte (FCFA)", kind: "number" },
     { key: "schedule", label: "Calendrier des travaux", kind: "textarea" },
-    { key: "startDate", label: "Date de début prévue", kind: "date" },
-    { key: "duration", label: "Durée prévue", unit: "jours" },
+    { key: "startDate", label: "Date de début prévue", kind: "date", required: true },
+    { key: "duration", label: "Durée prévue", unit: "jours", required: true },
     { key: "clauses", label: "Clauses / conditions particulières", kind: "textarea" },
     { key: "clientSignatory", label: "Nom du signataire client" },
     { key: "companySignatory", label: "Nom du signataire entreprise" },
@@ -3092,7 +3092,7 @@ function CommercialDetailsFields({
               <input required={field.required} aria-required={field.required} type={field.kind || "text"} value={String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value)} className={`min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c] ${field.unit ? "border-r-0" : ""}`} />
               {field.unit && <span className="inline-flex shrink-0 items-center border border-[#dedbd3] bg-[#f3f1ec] px-3 text-sm text-[#73786f] dark:border-[#333d34] dark:bg-[#252d26]">{field.unit}</span>}
             </span>}
-        {field.required && <span className="mt-1 block text-xs text-[#73786f]">Obligatoire — au moins 2 caractères.</span>}
+        {field.required && <span className="mt-1 block text-xs text-[#73786f]">{field.kind === "date" ? "Obligatoire." : "Obligatoire — au moins 1 caractère."}</span>}
       </label>;
     })}
   </div>;
@@ -3513,7 +3513,8 @@ function CommercialDocuments({ run }: {
     .filter((payment) => payment.quoteId === Number(id))
     .reduce((total, payment) => total + Number(payment.amount || 0), 0);
   const validDetails = type === "contract"
-    ? Boolean(String(details.clientSignatory || "").trim() && String(details.companySignatory || "").trim() &&
+    ? Boolean(String(details.startDate || "").trim() && String(details.duration || "").trim() &&
+      String(details.clientSignatory || "").trim() && String(details.companySignatory || "").trim() &&
       Number(details.depositAmount || 0) <= (selectedQuote?.totals.total || 0))
     : type === "payment" ? String(details.reason || "").trim().length >= 2
       : type === "handover" ? getHandoverItems(details).length > 0 && getHandoverItems(details).every((item) => item.label.trim() && item.quantity.trim()) && String(details.recipientName || "").trim().length >= 2
@@ -3569,20 +3570,46 @@ function CommercialDocuments({ run }: {
       .catch((reason: unknown) => toast.error(reason instanceof Error ? reason.message : "Impossible d'ouvrir le document."));
   };
   const finalize = async (item: CommercialDocument) => {
-    const contract = item.document_type === "contract";
     if (item.document_type === "reception" && hasUnassessedReceptionItems(item)) {
       toast.error("Indiquez l’état de chaque pièce ou prestation avant d’émettre le procès-verbal.");
       return;
     }
     if (!(await confirm({
-      title: contract ? "Préparer le contrat pour signature ?" : "Émettre le document ?",
-      message: contract
-        ? "Le contenu sera figé et le statut passera à « En attente de signature ». Cette action n’enregistre pas une signature."
-        : "Le document sera finalisé avec une version instantanée conservée.",
-      confirmLabel: contract ? "Préparer pour signature" : "Émettre",
+      title: "Émettre le document ?",
+      message: "Le document sera finalisé avec une version instantanée conservée.",
+      confirmLabel: "Émettre",
     }))) return;
     await run(async () => { await refreshSelected((await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/finalize`, { method: "POST" })).id); },
-      contract ? "Contrat figé et en attente de signature." : "Document émis.");
+      "Document émis.");
+  };
+  const prepareClientSignature = async (item: CommercialDocument) => {
+    const companySignatureRecord = item.signatureRecords?.some((signature) => signature.role === "company");
+    if (!companySignatureRecord && !String(item.details.companySignatureImage || "").trim()) {
+      toast.error("Dessinez ou sélectionnez la signature de l’entreprise avant de préparer celle du client.");
+      return;
+    }
+    if (!(await confirm({
+      title: "Préparer la signature du client ?",
+      message: "Le contrat sera figé, la signature de l’entreprise enregistrée si nécessaire, puis un lien sécurisé à usage unique sera créé pour le client.",
+      confirmLabel: "Préparer la signature client",
+    }))) return;
+    await run(async () => {
+      let current = item;
+      if (current.status === "draft") {
+        current = await api<CommercialDocument>(`/admin/commercial-documents/${current.id}/finalize`, { method: "POST" });
+        setSelected(current);
+      }
+      if (!current.signatureRecords?.some((signature) => signature.role === "company")) {
+        current = await api<CommercialDocument>(`/admin/commercial-documents/${current.id}/record-signature`, {
+          method: "POST",
+          body: JSON.stringify({ role: "company", signature: current.details.companySignatureImage }),
+        });
+        setSelected(current);
+      }
+      const link = await api<{ url: string; expiresAt: string }>(`/admin/commercial-documents/${current.id}/signing-link`, { method: "POST" });
+      await refreshSelected(current.id);
+      setSigningLink(link);
+    }, "Contrat préparé et lien de signature client créé.");
   };
   const recordCompanySignature = async (item: CommercialDocument, signature: string) => {
     if (!signature) {
@@ -3828,7 +3855,11 @@ function CommercialDocuments({ run }: {
               <button aria-label={`Aperçu ${item.number}`} onClick={() => void preview(item)} className="border px-2 py-2 text-xs"><Eye size={14} /></button>
               <button aria-label={`Télécharger ${item.number}`} onClick={() => void download(item)} className="border px-2 py-2 text-xs"><Download size={14} /></button>
               <button aria-label={`Imprimer ${item.number}`} onClick={() => print(item)} className="border px-2 py-2 text-xs"><Printer size={14} /></button>
-              {!item.archived_at && item.status === "draft" && <button onClick={() => void finalize(item)} className="border border-[#c6d1c7] px-2 py-2 text-xs">{item.document_type === "contract" ? "Préparer" : "Émettre"}</button>}
+              {!item.archived_at && item.status === "draft" && <button
+                disabled={item.document_type === "contract" && !String(item.details.companySignatureImage || "").trim()}
+                onClick={() => void (item.document_type === "contract" ? prepareClientSignature(item) : finalize(item))}
+                className="border border-[#c6d1c7] px-2 py-2 text-xs disabled:opacity-50"
+              >{item.document_type === "contract" ? "Préparer signature client" : "Émettre"}</button>}
               {!item.archived_at && ["pending_signature", "partially_signed"].includes(item.status) && <button onClick={() => void api<CommercialDocument>(`/admin/commercial-documents/${item.id}`).then(setSelected)} className="border border-[#c6d1c7] px-2 py-2 text-xs">Continuer signature</button>}
               {!item.archived_at && item.document_type === "contract" && ["signed", "pending_signature"].includes(item.status) && <button onClick={() => void createAmendment(item)} className="border border-[#c6d1c7] px-2 py-2 text-xs">Avenant</button>}
               {item.archived_at
@@ -3847,7 +3878,7 @@ function CommercialDocuments({ run }: {
       <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18]">
         <DialogHeader><DialogTitle className="font-heading text-2xl">Créer un document</DialogTitle><DialogDescription>Les informations du devis accepté et du paiement enregistré seront reprises automatiquement.</DialogDescription></DialogHeader>
         <div className="grid grid-cols-3 gap-2" aria-label="Étapes de création">
-          {["Source", "Détails", "Vérification"].map((label, index) => <button key={label} type="button" onClick={() => { if (index < createStep) setCreateStep(index); }} disabled={index > createStep} className={`flex min-h-11 items-center gap-2 border px-2 text-left text-xs transition sm:px-3 ${index === createStep ? "border-[#293b32] bg-[#293b32] font-semibold text-white" : index < createStep ? "border-[#c6d1c7] bg-white text-[#293b32] dark:bg-[#1b221c]" : "border-[#e8e5de] text-[#85877f]"}`}>
+          {["Source", "Détails", "Récapitulatif"].map((label, index) => <button key={label} type="button" onClick={() => { if (index < createStep) setCreateStep(index); }} disabled={index > createStep} className={`flex min-h-11 items-center gap-2 border px-2 text-left text-xs transition sm:px-3 ${index === createStep ? "border-[#293b32] bg-[#293b32] font-semibold text-white" : index < createStep ? "border-[#c6d1c7] bg-white text-[#293b32] dark:bg-[#1b221c]" : "border-[#e8e5de] text-[#85877f]"}`}>
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px]">{index < createStep ? "✓" : index + 1}</span><span>{label}</span>
           </button>)}
         </div>
@@ -4106,7 +4137,13 @@ function CommercialDocuments({ run }: {
                   </>
                   : <>
                     <button onClick={() => setEditingDraft(true)} className="min-h-10 border px-3 text-xs">Modifier</button>
-                    <button disabled={selected.document_type === "reception" && hasUnassessedReceptionItems(selected)} onClick={() => void finalize(selected)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50">{selected.document_type === "contract" ? "Préparer pour signature" : "Émettre"}</button>
+                    <button
+                      disabled={selected.document_type === "contract"
+                        ? !selected.signatureRecords?.some((signature) => signature.role === "company") && !String(selected.details.companySignatureImage || "").trim()
+                        : selected.document_type === "reception" && hasUnassessedReceptionItems(selected)}
+                      onClick={() => void (selected.document_type === "contract" ? prepareClientSignature(selected) : finalize(selected))}
+                      className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50"
+                    >{selected.document_type === "contract" ? "Préparer signature client" : "Émettre"}</button>
                   </>}
               </>}
               {selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.archived_at && <>
