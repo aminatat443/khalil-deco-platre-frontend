@@ -2437,7 +2437,8 @@ function Quotes({
               clientSignerName={selectedQuote.customer.name}
               configuredFilename={selectedQuote.company?.signature}
               signatures={selectedQuote.signatures}
-              canRecordExternal={["Devis envoyé", "Devis accepté"].includes(selectedQuote.status)}
+              canRecordCompanyExternal={["Devis préparé", "Devis envoyé", "Devis accepté"].includes(selectedQuote.status)}
+              canRecordClientExternal={["Devis envoyé", "Devis accepté"].includes(selectedQuote.status)}
               locked={Boolean(selectedQuote.accepted_at)}
               canManage={canCreate}
               canCreateLink={selectedQuote.status === "Devis envoyé" && !selectedQuote.accepted_at}
@@ -3472,7 +3473,8 @@ function DocumentSignatureControls({
   locked,
   canManage,
   canCreateLink,
-  canRecordExternal,
+  canRecordCompanyExternal,
+  canRecordClientExternal,
   run,
   onUpdated,
 }: {
@@ -3488,7 +3490,8 @@ function DocumentSignatureControls({
   locked: boolean;
   canManage: boolean;
   canCreateLink: boolean;
-  canRecordExternal: boolean;
+  canRecordCompanyExternal: boolean;
+  canRecordClientExternal: boolean;
   run: (action: () => Promise<unknown>, success?: string) => Promise<void>;
   onUpdated: () => Promise<void>;
 }) {
@@ -3601,51 +3604,59 @@ function DocumentSignatureControls({
   };
 
   return <section className="mx-5 space-y-4 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4 sm:mx-7">
-    <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">La signature configurée dans les paramètres reste utilisée par défaut. Une signature propre à ce document peut la remplacer.</p></div>
+    <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">Par défaut, les signatures sont consignées comme effectuées hors application. La signature dessinée et le lien en ligne restent facultatifs.</p></div>
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">Signature de l’entreprise</p>
         {companyImage
           ? <img src={companyImage} alt="Signature de l’entreprise appliquée au document" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />
           : <p className="text-xs text-[#73786f]">{companyRecord?.signature_method === "outside_app" ? `Signature datée du ${new Date(companyRecord.signed_at || companyRecord.recorded_at).toLocaleString("fr-FR")}, consignée le ${new Date(companyRecord.recorded_at).toLocaleString("fr-FR")}. Aucune image n’est stockée.` : "Aucune signature configurée."}</p>}
-        {canManage && !locked && <>
-          <SignatureCapture signerName={signerName} signature={signatureDraft} onChange={setSignatureDraft} />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void saveCompanySignature()} disabled={!signatureDraft} className="min-h-9 border border-[#d9e4d7] bg-[#f1f6ef] px-3 text-xs font-medium text-[#304737] disabled:opacity-50">Enregistrer pour ce document</button>
-            {companyRecord && <button type="button" onClick={() => void restoreConfiguredSignature()} className="min-h-9 border px-3 text-xs">Utiliser la signature configurée</button>}
-          </div>
-        </>}
-        {locked && <p className="text-xs text-[#73786f]">La version signée est verrouillée.</p>}
-        {canManage && canRecordExternal && !companyRecord && <div className="space-y-2 border-t border-[#efede7] pt-2">
-          <label className="block text-xs">Signataire ayant signé hors application
+        {canManage && canRecordCompanyExternal && !companyRecord && <div className="space-y-2 border-t border-[#efede7] pt-2">
+          <label className="block text-xs">Nom du représentant
             <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
           </label>
           <label className="block text-xs">Date de signature
             <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
           </label>
-          <button type="button" onClick={() => recordExternalSignature("company", outsideCompanyName.trim())} disabled={outsideCompanyName.trim().length < 2} className="min-h-9 border px-3 text-xs disabled:opacity-50">Consigner comme signé hors application</button>
+          <button type="button" onClick={() => recordExternalSignature("company", outsideCompanyName.trim())} disabled={outsideCompanyName.trim().length < 2} className="min-h-9 bg-[#293b32] px-3 text-xs font-medium text-white disabled:opacity-50">Enregistrer signature entreprise</button>
         </div>}
+        {canManage && !locked && <details className="border-t border-[#efede7] pt-2">
+          <summary className="cursor-pointer text-xs text-[#73786f]">Signature dessinée dans l’application (facultatif)</summary>
+          <div className="mt-2 space-y-2">
+            <SignatureCapture signerName={signerName} signature={signatureDraft} onChange={setSignatureDraft} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void saveCompanySignature()} disabled={!signatureDraft} className="min-h-9 border px-3 text-xs disabled:opacity-50">Enregistrer la signature dessinée</button>
+              {companyRecord && <button type="button" onClick={() => void restoreConfiguredSignature()} className="min-h-9 border px-3 text-xs">Utiliser la signature configurée</button>}
+            </div>
+          </div>
+        </details>}
+        {locked && <p className="text-xs text-[#73786f]">La version signée est verrouillée.</p>}
       </div>
       <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">{kind === "quote" ? "Acceptation du devis par le client" : "Accusé de réception de la facture"}</p>
         {clientRecord
           ? <div className="space-y-2 text-xs"><p>{clientRecord.signature_method === "outside_app" ? "Signé hors application par" : "Signé par"} <strong>{clientRecord.signer_name}</strong> · {new Date(clientRecord.signed_at || clientRecord.recorded_at).toLocaleString("fr-FR")}{clientRecord.signature_method === "outside_app" && ` · consigné le ${new Date(clientRecord.recorded_at).toLocaleString("fr-FR")}`}</p>{clientImage && <img src={clientImage} alt="Signature enregistrée du client" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />}{kind === "invoice" && <p className="text-[#73786f]">La signature confirme la réception et ne modifie pas le paiement.</p>}</div>
           : <p className="text-xs text-[#73786f]">Aucune signature client enregistrée.</p>}
-        {canManage && canRecordExternal && !clientRecord && <div className="space-y-2 border-t border-[#efede7] pt-2">
-          <label className="block text-xs">Signataire ayant signé hors application
+        {canManage && canRecordClientExternal && !clientRecord && <div className="space-y-2 border-t border-[#efede7] pt-2">
+          <label className="block text-xs">Nom du client
             <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
           </label>
           <label className="block text-xs">Date de signature
             <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
           </label>
-          <button type="button" onClick={() => recordExternalSignature("client", outsideClientName.trim())} disabled={outsideClientName.trim().length < 2} className="min-h-9 border px-3 text-xs disabled:opacity-50">Consigner comme signé hors application</button>
+          <button type="button" onClick={() => recordExternalSignature("client", outsideClientName.trim())} disabled={outsideClientName.trim().length < 2} className="min-h-9 bg-[#293b32] px-3 text-xs font-medium text-white disabled:opacity-50">Enregistrer signature client</button>
         </div>}
-        {canManage && canCreateLink && !clientSigned && <button type="button" onClick={() => void createSigningLink()} disabled={linkBusy} className="inline-flex min-h-9 items-center gap-2 border border-[#d9e4d7] bg-[#f1f6ef] px-3 text-xs font-medium text-[#304737] disabled:opacity-50"><Link2 size={14} />{linkBusy ? "Création…" : "Créer / régénérer le lien (révoque le précédent)"}</button>}
-        {signingLink && <div className="space-y-2 border-t border-[#efede7] pt-2">
-          <p className="text-xs">Lien valable jusqu’au {new Date(signingLink.expiresAt).toLocaleString("fr-FR")}.</p>
-          <div className="flex gap-2"><input readOnly value={signingLink.url} className="h-9 min-w-0 flex-1 border border-[#dedbd3] bg-white px-2 text-xs dark:border-[#333d34] dark:bg-[#171d18]" /><button type="button" onClick={copySigningLink} aria-label="Copier le lien de signature" className="inline-flex min-h-9 items-center gap-1 border px-2 text-xs"><Copy size={13} />Copier</button></div>
-          <p className="text-[11px] text-[#73786f]">Créer un nouveau lien révoque le précédent. Le lien expire après signature ou au bout de sept jours.</p>
-        </div>}
+        {canManage && canCreateLink && !clientSigned && <details className="border-t border-[#efede7] pt-2">
+          <summary className="cursor-pointer text-xs text-[#73786f]">Lien de signature en ligne (facultatif)</summary>
+          <div className="mt-2 space-y-2">
+            <button type="button" onClick={() => void createSigningLink()} disabled={linkBusy} className="inline-flex min-h-9 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Link2 size={14} />{linkBusy ? "Création…" : "Créer / régénérer le lien"}</button>
+            {signingLink && <>
+              <p className="text-xs">Lien valable jusqu’au {new Date(signingLink.expiresAt).toLocaleString("fr-FR")}.</p>
+              <div className="flex min-w-0 gap-2"><input readOnly value={signingLink.url} className="h-9 min-w-0 flex-1 border border-[#dedbd3] bg-white px-2 text-xs dark:border-[#333d34] dark:bg-[#171d18]" /><button type="button" onClick={copySigningLink} aria-label="Copier le lien de signature" className="inline-flex min-h-9 shrink-0 items-center gap-1 border px-2 text-xs"><Copy size={13} />Copier</button></div>
+              <p className="text-[11px] text-[#73786f]">Le lien expire après signature ou au bout de sept jours.</p>
+            </>}
+          </div>
+        </details>}
       </div>
     </div>
   </section>;
@@ -3799,11 +3810,10 @@ function CommercialDocuments({ run }: {
     setCreateStep(0);
     setCreateOpen(true);
   };
-  const canAdvanceCreate = createStep === 0
-    ? Boolean(selectedQuote && (type !== "payment" || paymentId))
-    : createStep === 1
-      ? Boolean(validDetails && (type !== "reception" || (reservations.trim() && receptionItems.length === (selectedQuote?.items.length || 0))))
-      : false;
+  const canCreateDocument = Boolean(selectedQuote && validDetails &&
+    (type !== "payment" || paymentId) &&
+    (type !== "reception" || (reservations.trim() && receptionItems.length === (selectedQuote.items.length || 0))));
+  const canAdvanceCreate = createStep === 0 && canCreateDocument;
   const create = async () => {
     if (!selectedQuote) return;
     await run(async () => {
@@ -3850,7 +3860,7 @@ function CommercialDocuments({ run }: {
     await run(async () => { await refreshSelected((await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/finalize`, { method: "POST" })).id); },
       "Document émis.");
   };
-  const prepareClientSignature = async (item: CommercialDocument, companyOutsideApp = false) => {
+  const prepareClientSignature = async (item: CommercialDocument) => {
     let document = item;
     if (!document.details || !Array.isArray(document.signatureRecords)) {
       try {
@@ -3860,17 +3870,10 @@ function CommercialDocuments({ run }: {
         return;
       }
     }
-    const companySignatureRecord = document.signatureRecords.some((signature) => signature.role === "company");
-    if (!companyOutsideApp && !companySignatureRecord && !String(document.details.companySignatureImage || "").trim()) {
-      toast.error("Dessinez ou sélectionnez la signature de l’entreprise avant de préparer celle du client.");
-      return;
-    }
     if (!(await confirm({
-      title: "Préparer la signature du client ?",
-      message: companyOutsideApp
-        ? "Le contrat sera figé, la signature de l’entreprise sera consignée comme faite hors application, puis un lien sécurisé à usage unique sera créé pour le client."
-        : "Le contrat sera figé, la signature de l’entreprise enregistrée si nécessaire, puis un lien sécurisé à usage unique sera créé pour le client.",
-      confirmLabel: "Préparer la signature client",
+      title: "Préparer le contrat pour signature ?",
+      message: "Le contrat sera figé et la signature de l’entreprise sera consignée par défaut comme effectuée hors application. Vous pourrez ensuite enregistrer la signature client ou créer un lien facultatif.",
+      confirmLabel: "Préparer le contrat",
     }))) return;
     await run(async () => {
       let current = document;
@@ -3879,52 +3882,24 @@ function CommercialDocuments({ run }: {
         setSelected(current);
       }
       if (!current.signatureRecords?.some((signature) => signature.role === "company")) {
-        current = await api<CommercialDocument>(
-          companyOutsideApp
-            ? `/admin/commercial-documents/${current.id}/record-external-signature`
-            : `/admin/commercial-documents/${current.id}/record-signature`,
-          {
-            method: "POST",
-            body: JSON.stringify(companyOutsideApp
-              ? {
-                role: "company",
-                signerName: current.details.companySignatory,
-                ...(outsideSignedDate ? { signedAt: new Date(`${outsideSignedDate}T12:00:00.000Z`).toISOString() } : {}),
-              }
-              : { role: "company", signature: current.details.companySignatureImage }),
-          },
-        );
+        current = await api<CommercialDocument>(`/admin/commercial-documents/${current.id}/record-external-signature`, {
+          method: "POST",
+          body: JSON.stringify({
+            role: "company",
+            signerName: current.details.companySignatory,
+            ...(outsideSignedDate ? { signedAt: new Date(`${outsideSignedDate}T12:00:00.000Z`).toISOString() } : {}),
+          }),
+        });
         setSelected(current);
       }
-      const link = await api<{ url: string; expiresAt: string }>(`/admin/commercial-documents/${current.id}/signing-link`, { method: "POST" });
       await refreshSelected(current.id);
-      setSigningLink(link);
-    }, "Contrat préparé et lien de signature client créé.");
-  };
-  const recordCompanySignature = async (item: CommercialDocument, signature: string) => {
-    if (!signature) {
-      toast.error("Dessinez ou sélectionnez la signature configurée, puis confirmez-la avant l’enregistrement.");
-      return;
-    }
-    if (!(await confirm({
-      title: "Enregistrer la signature de l’entreprise ?",
-      message: "La signature manuscrite sera enregistrée avec le nom déclaré, la version du contrat et l’utilisateur administrateur qui l’enregistre. Elle ne vérifie pas l’identité du signataire.",
-      confirmLabel: "Confirmer l’enregistrement",
-    }))) return;
-    await run(async () => {
-      await api(`/admin/commercial-documents/${item.id}/record-signature`, {
-        method: "POST",
-        body: JSON.stringify({ role: "company", signature }),
-      });
-      await refreshSelected(item.id);
-      setCompanySignature("");
-    }, "Signature enregistrée dans l’historique du contrat.");
+    }, "Contrat préparé; signature de l’entreprise consignée.");
   };
   const recordExternalClientSignature = async (item: CommercialDocument) => {
     if (!(await confirm({
-      title: "Confirmer la signature du client hors application ?",
-      message: "Cette action enregistrera que le client a signé le contrat hors de l’application. Aucune image de signature ne sera créée ni présentée comme une preuve visuelle.",
-      confirmLabel: "Confirmer la signature externe",
+      title: "Enregistrer la signature du client ?",
+      message: "Par défaut, la signature sera consignée comme effectuée hors application. Aucune image ne sera créée. Vous pouvez aussi créer un lien de signature facultatif.",
+      confirmLabel: "Enregistrer la signature",
     }))) return;
     await run(async () => {
       await api(`/admin/commercial-documents/${item.id}/record-external-client-signature`, {
@@ -3934,7 +3909,7 @@ function CommercialDocuments({ run }: {
         }),
       });
       await refreshSelected(item.id);
-    }, "Signature externe du client consignée dans l’historique.");
+    }, "Signature client consignée dans l’historique.");
   };
   const recordExternalCommercialSignature = async (item: CommercialDocument, role: "client" | "company", signerName: string) => {
     const name = signerName.trim();
@@ -3943,9 +3918,9 @@ function CommercialDocuments({ run }: {
       return;
     }
     if (!(await confirm({
-      title: `Confirmer la signature ${role === "client" ? "du client" : "de l’entreprise"} hors application ?`,
-      message: `L’historique indiquera que ${name} a signé hors application. Aucune image de signature ne sera créée.`,
-      confirmLabel: "Consigner la signature",
+      title: `Enregistrer la signature ${role === "client" ? "du client" : "de l’entreprise"} ?`,
+      message: `Par défaut, cette signature sera consignée comme effectuée hors application au nom de ${name}. Aucune image ne sera créée.`,
+      confirmLabel: "Enregistrer la signature",
     }))) return;
     await run(async () => {
       await api(`/admin/commercial-documents/${item.id}/record-external-signature`, {
@@ -4176,7 +4151,7 @@ function CommercialDocuments({ run }: {
               {!item.archived_at && item.status === "draft" && <button
                 onClick={() => void (item.document_type === "contract" ? prepareClientSignature(item) : finalize(item))}
                 className="border border-[#c6d1c7] px-2 py-2 text-xs disabled:opacity-50"
-              >{item.document_type === "contract" ? "Préparer signature client" : "Émettre"}</button>}
+              >{item.document_type === "contract" ? "Préparer le contrat" : "Émettre"}</button>}
               {!item.archived_at && ["pending_signature", "partially_signed"].includes(item.status) && <button onClick={() => void (item.document_type === "contract" && item.hasCompanySignature && item.hasClientSignature ? finalizeContract(item) : openDocument(item))} className="border border-[#c6d1c7] px-2 py-2 text-xs">{item.document_type === "contract" && item.hasCompanySignature && item.hasClientSignature ? "Finaliser et archiver" : "Continuer signature"}</button>}
               {!item.archived_at && item.document_type === "contract" && ["signed", "pending_signature"].includes(item.status) && <button onClick={() => void createAmendment(item)} className="border border-[#c6d1c7] px-2 py-2 text-xs">Avenant</button>}
               {item.archived_at
@@ -4194,8 +4169,8 @@ function CommercialDocuments({ run }: {
     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
       <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18]">
         <DialogHeader><DialogTitle className="font-heading text-2xl">Créer un document</DialogTitle><DialogDescription>Les informations du devis accepté et du paiement enregistré seront reprises automatiquement.</DialogDescription></DialogHeader>
-        <div className="grid grid-cols-3 gap-2" aria-label="Étapes de création">
-          {["Source", "Détails", "Récapitulatif"].map((label, index) => <button key={label} type="button" onClick={() => { if (index < createStep) setCreateStep(index); }} disabled={index > createStep} className={`flex min-h-11 items-center gap-2 border px-2 text-left text-xs transition sm:px-3 ${index === createStep ? "border-[#293b32] bg-[#293b32] font-semibold text-white" : index < createStep ? "border-[#c6d1c7] bg-white text-[#293b32] dark:bg-[#1b221c]" : "border-[#e8e5de] text-[#85877f]"}`}>
+        <div className="grid grid-cols-2 gap-2" aria-label="Étapes de création">
+          {["Informations", "Récapitulatif"].map((label, index) => <button key={label} type="button" onClick={() => { if (index < createStep) setCreateStep(index); }} disabled={index > createStep} className={`flex min-h-11 items-center gap-2 border px-2 text-left text-xs transition sm:px-3 ${index === createStep ? "border-[#293b32] bg-[#293b32] font-semibold text-white" : index < createStep ? "border-[#c6d1c7] bg-white text-[#293b32] dark:bg-[#1b221c]" : "border-[#e8e5de] text-[#85877f]"}`}>
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px]">{index < createStep ? "✓" : index + 1}</span><span>{label}</span>
           </button>)}
         </div>
@@ -4204,6 +4179,7 @@ function CommercialDocuments({ run }: {
             <select value={type} onChange={(event) => {
               const next = event.target.value as CommercialDocument["document_type"];
               setType(next);
+              setReservations(next === "reception" ? "Aucune réserve" : "");
               const nextDetails = emptyCommercialDocumentDetails(next);
               if (selectedQuote) nextDetails.clientSignatory = selectedQuote.customer.name;
               if (next === "contract" && quoteId) nextDetails.depositAmount = amountPaidForQuote(quoteId);
@@ -4247,11 +4223,10 @@ function CommercialDocuments({ run }: {
             <div><p className="text-[10px] uppercase tracking-wider text-[#85877f]">Chantier</p><p className="mt-1 font-semibold">{selectedQuote.project.location || "—"}</p></div>
             <div><p className="text-[10px] uppercase tracking-wider text-[#85877f]">Montant accepté</p><p className="mt-1 font-semibold">{formatCurrency(selectedQuote.totals.total)}</p></div>
           </div>}
-        </div>}
-        {createStep === 1 && <div className="space-y-4">
+          {selectedQuote ? <div className="space-y-4 border-t border-[#e8e5de] pt-4 dark:border-[#2b342c]">
           {type === "reception" && <ReceptionItemsEditor quote={selectedQuote} assessments={receptionItems} onChange={setReceptionItems} />}
           {type === "special_situation" && <QuoteItemsSelector quote={selectedQuote} selectedKeys={affectedItems} onChange={setAffectedItems} />}
-          {type === "reception" && <label className="block text-sm font-medium">Réserves (indiquer « Aucune » si nécessaire)
+          {type === "reception" && <label className="block text-sm font-medium">Réserves
             <textarea required value={reservations} onChange={(event) => setReservations(event.target.value)} className="mt-1.5 min-h-24 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
           </label>}
           {type === "handover" && <HandoverItemsEditor details={details} onChange={(items) => setDetails((current) => ({
@@ -4271,8 +4246,9 @@ function CommercialDocuments({ run }: {
           <label className="block text-sm font-medium">Observations complémentaires
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1.5 min-h-20 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
           </label>
+          </div> : <p className="border border-dashed border-[#dedbd3] p-4 text-sm text-[#73786f] dark:border-[#333d34]">Choisissez un devis accepté ou un paiement pour afficher les informations à compléter.</p>}
         </div>}
-        {createStep === 2 && <div className="space-y-4">
+        {createStep === 1 && <div className="space-y-4">
           <div className="border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
             <div className="flex items-start justify-between gap-3 border-b pb-3"><div><p className="text-[10px] uppercase tracking-wider text-[#85877f]">Document à créer</p><h3 className="mt-1 font-heading text-lg">{commercialDocumentTypeLabels[type]}</h3></div><FileText className="text-[#8b7654]" size={20} /></div>
             <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -4292,16 +4268,15 @@ function CommercialDocuments({ run }: {
           <button onClick={() => setCreateOpen(false)} className="min-h-11 px-3 text-sm text-[#73786f] hover:text-[#293b32]">Fermer</button>
           <div className="flex gap-2">
             {createStep > 0 && <button onClick={() => setCreateStep((step) => step - 1)} className="min-h-11 border border-[#dedbd3] px-4 text-sm">Précédent</button>}
-            {createStep === 1 && <button type="button" disabled={!canAdvanceCreate} onClick={() => void create()} className="min-h-11 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer le brouillon</button>}
-            {createStep < 2
-              ? <button type="button" disabled={!canAdvanceCreate} onClick={() => setCreateStep((step) => step + 1)} className="inline-flex min-h-11 items-center gap-2 border border-[#dedbd3] px-4 text-sm font-semibold text-[#293b32] disabled:opacity-50 dark:border-[#333d34] dark:text-[#e9ece6]">{createStep === 1 ? "Voir le récapitulatif" : "Continuer"}<ChevronRight size={16} /></button>
-              : <button disabled={!selectedQuote || !validDetails || (type === "payment" && !paymentId) || (type === "reception" && (!reservations.trim() || receptionItems.length !== selectedQuote.items.length))} onClick={() => void create()} className="min-h-11 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer le brouillon</button>}
+            {createStep === 0
+              ? <button type="button" disabled={!canAdvanceCreate} onClick={() => setCreateStep(1)} className="inline-flex min-h-11 items-center gap-2 border border-[#dedbd3] px-4 text-sm font-semibold text-[#293b32] disabled:opacity-50 dark:border-[#333d34] dark:text-[#e9ece6]">Voir le récapitulatif<ChevronRight size={16} /></button>
+              : <button disabled={!canCreateDocument} onClick={() => void create()} className="min-h-11 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer le brouillon</button>}
           </div>
         </div>
       </DialogContent>
     </Dialog>
     <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-      <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18]">
+      <DialogContent scrollClassName="overflow-x-hidden" className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-2xl min-w-0 overflow-y-auto overflow-x-hidden border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18]">
         {selected && <><DialogHeader><DialogTitle className="font-heading text-2xl">{selected.typeLabel} · {selected.number}</DialogTitle><DialogDescription>{selected.customer.name} · Devis {selected.quoteNumber} · {commercialDocumentStatusLabels[selected.status]}</DialogDescription></DialogHeader>
           <section className="space-y-2 border bg-white p-4 text-sm dark:bg-[#1b221c]">
             <p><b>Projet :</b> {selectedQuoteDetails?.project.location || "—"}</p>
@@ -4370,7 +4345,7 @@ function CommercialDocuments({ run }: {
               <div><h3 className="text-sm font-semibold">Signatures du contrat · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">Le contrat est figé. Le client peut signer sur son téléphone ou sur la copie imprimée.</p></div>
             </div>
             <div className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-[#271f15] dark:text-amber-200">
-              Un lien public à usage unique permet au client de dessiner sa signature. Vous pouvez aussi consigner une signature faite hors application, sans créer d’image.
+              Par défaut, la signature est consignée comme effectuée hors application, sans créer d’image. Le lien public pour une signature en ligne reste facultatif.
             </div>
             {selected.signatureRecords?.some((signature) => signature.role === "client") && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#c6d1c7] bg-white p-3 text-sm dark:bg-[#1b221c]">
               <span><b>Signature client déjà enregistrée :</b> {selected.signatureRecords.find((signature) => signature.role === "client")?.signer_name}<span className="mt-1 block text-xs text-[#73786f]">Cette signature historique est conservée.</span></span>
@@ -4440,7 +4415,7 @@ function CommercialDocuments({ run }: {
           {selected.parent_document_id && <p className="text-xs">Avenant du document #{selected.parent_document_id} · {selected.amendment_reason}</p>}
           {selected.printed_at && <p className="text-xs"><b>Imprimé le</b> {new Date(selected.printed_at).toLocaleString("fr-FR")}</p>}
           <section><h3 className="mb-2 text-sm font-semibold">Historique, versions et preuves PDF</h3><div className="space-y-2 text-xs">{selected.versions?.map((version) => <p key={version.version}>Version {version.version} · {new Date(version.created_at).toLocaleString("fr-FR")}</p>)}{selected.artifacts?.map((artifact) => <div key={artifact.id} className="flex flex-wrap items-center gap-2 border-t pt-2"><span>{artifact.artifact_type} · {artifact.filename} · SHA-256 {artifact.sha256.slice(0, 16)}…</span>{artifact.artifact_type !== "signed" && <button onClick={() => void downloadArtifact(artifact.id, artifact.filename)} className="border px-2 py-1">Télécharger l’archive</button>}<button onClick={() => void verifyArtifact(artifact.id)} className="border px-2 py-1">Vérifier</button></div>)}{selected.history?.map((entry, index) => <p key={`${entry.action}-${index}`}>{entry.action} · {new Date(entry.created_at).toLocaleString("fr-FR")}</p>)}</div></section>
-          <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-4 border-t border-[#e8e5de] bg-[#fbfaf7]/95 p-3 backdrop-blur dark:border-[#2b342c] dark:bg-[#171d18]/95 sm:-mx-6 sm:-mb-6 sm:p-4">
+          <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-4 min-w-0 max-w-full border-t border-[#e8e5de] bg-[#fbfaf7]/95 p-3 backdrop-blur dark:border-[#2b342c] dark:bg-[#171d18]/95 sm:-mx-6 sm:-mb-6 sm:p-4">
             <div className="flex flex-wrap gap-2">
               <button disabled={editingDraft} onClick={() => void preview(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Eye size={14} />Aperçu PDF</button>
               <button disabled={editingDraft} onClick={() => void download(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Download size={14} />Télécharger</button>
@@ -4454,19 +4429,14 @@ function CommercialDocuments({ run }: {
                   : <>
                     <button onClick={() => setEditingDraft(true)} className="min-h-10 border px-3 text-xs">Modifier</button>
                     <button
-                      disabled={selected.document_type === "contract"
-                        ? !selected.signatureRecords?.some((signature) => signature.role === "company") && !String(selected.details.companySignatureImage || "").trim()
-                        : selected.document_type === "reception" && hasUnassessedReceptionItems(selected)}
+                      disabled={selected.document_type === "reception" && hasUnassessedReceptionItems(selected)}
                       onClick={() => void (selected.document_type === "contract" ? prepareClientSignature(selected) : finalize(selected))}
                       className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50"
-                    >{selected.document_type === "contract" ? "Préparer signature client" : "Émettre"}</button>
-                    {selected.document_type === "contract" && !selected.signatureRecords?.some((signature) => signature.role === "company") && <button type="button" onClick={() => void prepareClientSignature(selected, true)} className="min-h-10 border px-3 text-xs">Préparer avec signature entreprise hors application</button>}
+                    >{selected.document_type === "contract" ? "Préparer le contrat" : "Émettre"}</button>
                   </>}
               </>}
               {selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.archived_at && <>
-                {!selected.signatureRecords?.some((signature) => signature.role === "company") && <button disabled={!companySignature} onClick={() => void recordCompanySignature(selected, companySignature)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50">Enregistrer la signature entreprise</button>}
-                {!selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <button disabled={signingLinkBusy} onClick={() => void createClientSigningLink(selected)} className="min-h-10 border border-[#c6d1c7] px-3 text-xs">{signingLinkBusy ? "Création…" : "Créer un lien client"}</button>}
-                {!selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <button onClick={() => void recordExternalClientSignature(selected)} className="min-h-10 border px-3 text-xs">Client signé hors application</button>}
+                {!selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <button disabled={signingLinkBusy} onClick={() => void createClientSigningLink(selected)} className="min-h-10 border border-[#c6d1c7] px-3 text-xs">{signingLinkBusy ? "Création…" : "Lien client (facultatif)"}</button>}
                 {selected.signatureRecords?.some((signature) => signature.role === "company") && (selected.signatureRecords?.some((signature) => signature.role === "client") || Boolean(selected.client_signed_externally_at)) && <button onClick={() => void finalizeContract(selected)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white">Finaliser et archiver</button>}
                 <button onClick={() => void openDocument(selected)} className="min-h-10 border px-3 text-xs">Actualiser</button>
               </>}
@@ -4482,20 +4452,24 @@ function CommercialDocuments({ run }: {
             {!selected.archived_at && !editingDraft &&
               ((selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status)) ||
                 (selected.document_type !== "contract" && selected.status === "issued")) && <div className="mt-3 grid w-full gap-3 border-t pt-3 sm:grid-cols-2">
-                <label className="block text-xs sm:col-span-2">Date à laquelle les signatures ont été apposées
+                <label className="block min-w-0 text-xs sm:col-span-2">Date de signature
                   <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
                 </label>
                 {(selected.document_type !== "contract" || !selected.signatureRecords?.some((signature) => signature.role === "company")) && <div className="space-y-2">
-                  <label className="block text-xs">Nom du représentant ayant signé hors application
+                  <label className="block min-w-0 text-xs">Nom du représentant
                     <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
                   </label>
-                  {!selected.signatureRecords?.some((signature) => signature.role === "company") && <button onClick={() => void recordExternalCommercialSignature(selected, "company", outsideCompanyName)} className="min-h-9 border px-3 text-xs">Entreprise signée hors application</button>}
+                  {!selected.signatureRecords?.some((signature) => signature.role === "company") && <button onClick={() => void recordExternalCommercialSignature(selected, "company", outsideCompanyName)} className="min-h-9 border px-3 text-xs">Enregistrer signature entreprise</button>}
                 </div>}
-                {selected.document_type !== "contract" && !selected.signatureRecords?.some((signature) => signature.role === "client") && <div className="space-y-2">
-                  <label className="block text-xs">Nom du client ayant signé hors application
-                    <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
-                  </label>
-                  <button onClick={() => void recordExternalCommercialSignature(selected, "client", outsideClientName)} className="min-h-9 border px-3 text-xs">Client signé hors application</button>
+                {(selected.document_type !== "contract" || !selected.client_signed_externally_at) && !selected.signatureRecords?.some((signature) => signature.role === "client") && <div className="min-w-0 space-y-2">
+                  {selected.document_type === "contract"
+                    ? <p className="text-xs">Client : <strong>{outsideClientName}</strong></p>
+                    : <label className="block min-w-0 text-xs">Nom du client
+                      <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
+                    </label>}
+                  <button onClick={() => void (selected.document_type === "contract"
+                    ? recordExternalClientSignature(selected)
+                    : recordExternalCommercialSignature(selected, "client", outsideClientName))} className="min-h-9 border px-3 text-xs">Enregistrer signature client</button>
                 </div>}
               </div>}
             {signingLink && !selected.archived_at && selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
@@ -4983,7 +4957,8 @@ function Invoices({
               clientSignerName={selectedInvoice.customer.name}
               configuredFilename={selectedInvoice.company?.signature}
               signatures={selectedInvoice.signatures}
-              canRecordExternal={!["Annulée", "Rectifiée"].includes(selectedInvoice.status) && !selectedInvoice.correctedByNumber}
+              canRecordCompanyExternal={!["Annulée", "Rectifiée"].includes(selectedInvoice.status) && !selectedInvoice.correctedByNumber}
+              canRecordClientExternal={!["Annulée", "Rectifiée"].includes(selectedInvoice.status) && !selectedInvoice.correctedByNumber}
               locked={Boolean(selectedInvoice.signatures?.some((item) => item.role === "client" && Boolean(item.active)))}
               canManage={canDelete}
               canCreateLink={selectedInvoice.status !== "Annulée" && selectedInvoice.status !== "Rectifiée" && !selectedInvoice.correctedByNumber}
