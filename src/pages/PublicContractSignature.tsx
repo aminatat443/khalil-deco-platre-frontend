@@ -133,7 +133,7 @@ export default function PublicContractSignature() {
           <div><p className="text-xs text-[#73786f]">Devis associé</p><p className="mt-1 font-semibold">{data.quoteNumber || "—"}</p></div>
           <div><p className="text-xs text-[#73786f]">Adresse du chantier</p><p className="mt-1 font-semibold">{data.projectAddress || "—"}</p></div>
           {data.workDescription && <div className="sm:col-span-2"><p className="text-xs text-[#73786f]">Travaux</p><p className="mt-1">{data.workDescription}</p></div>}
-          <p className="border-t pt-3 text-xs text-[#73786f] sm:col-span-2">Lien à usage unique · expire le {new Date(data.expiresAt).toLocaleString("fr-FR")}</p>
+          <p className="border-t pt-3 text-xs text-[#73786f] sm:col-span-2">Lien à usage unique · valable jusqu’au {new Date(data.expiresAt).toLocaleString("fr-FR")} ou jusqu’à l’enregistrement de votre signature.</p>
         </section>
 
         {pdfUrl && <section className="overflow-hidden border border-[#e2ded5] bg-white dark:border-[#2b342c]">
@@ -157,7 +157,7 @@ export default function PublicContractSignature() {
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={clearSignature} disabled={!hasInk || busy} className="inline-flex min-h-10 items-center gap-2 border px-3 text-sm disabled:opacity-50"><Eraser size={15} />Effacer</button>
             <button type="button" onClick={() => void submit()} disabled={!hasInk || busy} className="inline-flex min-h-10 items-center gap-2 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">
-              {busy ? <LoaderCircle className="animate-spin" size={15} /> : <PenLine size={15} />}Enregistrer ma signature
+              {busy ? <LoaderCircle className="animate-spin" size={15} /> : <PenLine size={15} />}Confirmer et enregistrer ma signature
             </button>
           </div>
         </section>}

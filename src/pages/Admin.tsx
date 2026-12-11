@@ -3583,8 +3583,17 @@ function CommercialDocuments({ run }: {
       "Document émis.");
   };
   const prepareClientSignature = async (item: CommercialDocument) => {
-    const companySignatureRecord = item.signatureRecords?.some((signature) => signature.role === "company");
-    if (!companySignatureRecord && !String(item.details.companySignatureImage || "").trim()) {
+    let document = item;
+    if (!document.details || !Array.isArray(document.signatureRecords)) {
+      try {
+        document = await api<CommercialDocument>(`/admin/commercial-documents/${item.id}`);
+      } catch (reason) {
+        toast.error(reason instanceof Error ? reason.message : "Impossible de charger le contrat.");
+        return;
+      }
+    }
+    const companySignatureRecord = document.signatureRecords.some((signature) => signature.role === "company");
+    if (!companySignatureRecord && !String(document.details.companySignatureImage || "").trim()) {
       toast.error("Dessinez ou sélectionnez la signature de l’entreprise avant de préparer celle du client.");
       return;
     }
@@ -3594,7 +3603,7 @@ function CommercialDocuments({ run }: {
       confirmLabel: "Préparer la signature client",
     }))) return;
     await run(async () => {
-      let current = item;
+      let current = document;
       if (current.status === "draft") {
         current = await api<CommercialDocument>(`/admin/commercial-documents/${current.id}/finalize`, { method: "POST" });
         setSelected(current);
@@ -3856,7 +3865,6 @@ function CommercialDocuments({ run }: {
               <button aria-label={`Télécharger ${item.number}`} onClick={() => void download(item)} className="border px-2 py-2 text-xs"><Download size={14} /></button>
               <button aria-label={`Imprimer ${item.number}`} onClick={() => print(item)} className="border px-2 py-2 text-xs"><Printer size={14} /></button>
               {!item.archived_at && item.status === "draft" && <button
-                disabled={item.document_type === "contract" && !String(item.details.companySignatureImage || "").trim()}
                 onClick={() => void (item.document_type === "contract" ? prepareClientSignature(item) : finalize(item))}
                 className="border border-[#c6d1c7] px-2 py-2 text-xs disabled:opacity-50"
               >{item.document_type === "contract" ? "Préparer signature client" : "Émettre"}</button>}
@@ -4163,7 +4171,7 @@ function CommercialDocuments({ run }: {
                 : !editingDraft && <button onClick={() => void archiveDocument(selected)} className="min-h-10 border px-3 text-xs">Archiver</button>}
             </div>
             {signingLink && !selected.archived_at && selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
-              <span className="min-w-0 flex-1 break-all">{signingLink.url}<span className="mt-1 block text-[#73786f]">Expire le {new Date(signingLink.expiresAt).toLocaleString("fr-FR")} · utilisable une seule fois</span></span>
+              <span className="min-w-0 flex-1 break-all">{signingLink.url}<span className="mt-1 block text-[#73786f]">Valable jusqu’au {new Date(signingLink.expiresAt).toLocaleString("fr-FR")} ou jusqu’à l’enregistrement de la signature client · utilisable une seule fois</span></span>
               <button onClick={() => void copyClientSigningLink()} className="min-h-9 border px-3">Copier le lien</button>
             </div>}
           </div>
