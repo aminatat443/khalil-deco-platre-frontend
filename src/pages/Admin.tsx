@@ -3440,29 +3440,6 @@ function SignatureCapture({
   </section>;
 }
 
-function CommercialCompanySignature({
-  signerName,
-  signature,
-  configuredSignature,
-  onChange,
-}: {
-  signerName: string;
-  signature: string;
-  configuredSignature: string;
-  onChange: (value: string) => void;
-}) {
-  const usingConfiguredSignature = Boolean(configuredSignature && signature === configuredSignature);
-  return <div className="space-y-2 sm:col-span-2">
-    <label className="flex min-h-11 items-center gap-2 border border-[#e8e5de] bg-white px-3 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
-      <input type="checkbox" checked={usingConfiguredSignature} disabled={!configuredSignature} onChange={(event) => onChange(event.target.checked ? configuredSignature : "")} />
-      Utiliser la photo de signature configurée dans l’entreprise
-      {!configuredSignature && <span className="text-xs text-[#73786f]">(aucune signature configurée)</span>}
-    </label>
-    <SignatureCapture signerName={signerName} signature={signature} onChange={onChange} />
-    <p className="text-[11px] leading-relaxed text-[#73786f]">Cette image sera affichée sur le PDF, sans modifier le statut du document en « signé ».</p>
-  </div>;
-}
-
 function DocumentSignatureControls({
   kind,
   documentId,
@@ -3815,9 +3792,7 @@ function CommercialDocuments({ run }: {
         : type === "special_situation" ? String(details.situation || "").trim().length >= 3 : true;
   const openCreate = () => {
     setType("contract");
-    const initialDetails = emptyCommercialDocumentDetails("contract");
-    initialDetails.companySignatureImage = configuredCompanySignature || undefined;
-    setDetails(initialDetails);
+    setDetails(emptyCommercialDocumentDetails("contract"));
     setQuoteId("");
     setPaymentId("");
     setReservations("");
@@ -4219,7 +4194,6 @@ function CommercialDocuments({ run }: {
               setType(next);
               setReservations(next === "reception" ? "Aucune réserve" : "");
               const nextDetails = emptyCommercialDocumentDetails(next);
-                      nextDetails.companySignatureImage = configuredCompanySignature || undefined;
               if (selectedQuote) nextDetails.clientSignatory = selectedQuote.customer.name;
               if (next === "contract" && quoteId) nextDetails.depositAmount = amountPaidForQuote(quoteId);
               setDetails(nextDetails);
@@ -4275,12 +4249,6 @@ function CommercialDocuments({ run }: {
           }))} />}
           {type === "contract" && selectedQuote && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#e8e5de] bg-white px-4 py-3 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]"><span>Solde prévisionnel</span><strong>{formatCurrency(Math.max(0, selectedQuote.totals.total - Number(details.depositAmount || 0)))}</strong></div>}
           <CommercialDetailsFields type={type} details={details} onChange={(key, value) => setDetails((current) => ({ ...current, [key]: value }))} />
-          <CommercialCompanySignature
-            signerName={String(details.companySignatory || "")}
-            signature={String(details.companySignatureImage || "")}
-            configuredSignature={configuredCompanySignature}
-            onChange={(value) => setDetails((current) => ({ ...current, companySignatureImage: value || undefined }))}
-          />
           {type === "contract" && selectedQuote && <p className="-mt-2 text-xs text-[#73786f]">Acompte prérempli avec les paiements déjà enregistrés sur les factures de ce devis : {formatCurrency(amountPaidForQuote(selectedQuote.id))}.</p>}
           <label className="block text-sm font-medium">Observations complémentaires
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1.5 min-h-20 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
@@ -4315,7 +4283,7 @@ function CommercialDocuments({ run }: {
       </DialogContent>
     </Dialog>
     <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-      <DialogContent onInteractOutside={keepDialogAroundShareTray} scrollClassName="overflow-x-hidden" className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-2xl min-w-0 overflow-y-auto overflow-x-hidden border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18]">
+      <DialogContent onInteractOutside={keepDialogAroundShareTray} scrollClassName="flex-1 gap-0 overflow-x-hidden" className="flex max-h-[92dvh] min-h-0 w-[calc(100vw-1rem)] max-w-2xl min-w-0 flex-col overflow-hidden border-[#e8e5de] bg-[#fbfaf7] dark:border-[#2b342c] dark:bg-[#171d18]">
         {selected && <><DialogHeader><DialogTitle className="font-heading text-2xl">{selected.typeLabel} · {selected.number}</DialogTitle><DialogDescription>{selected.customer.name} · Devis {selected.quoteNumber} · {commercialDocumentStatusLabels[selected.status]}</DialogDescription></DialogHeader>
           <section className="space-y-2 border bg-white p-4 text-sm dark:bg-[#1b221c]">
             <p><b>Projet :</b> {selectedQuoteDetails?.project.location || "—"}</p>
@@ -4389,12 +4357,6 @@ function CommercialDocuments({ run }: {
             {selected.document_type === "reception" && <label className="block text-sm">Réserves<textarea value={selected.reservations} onChange={(event) => setSelected({ ...selected, reservations: event.target.value })} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" /></label>}
             <label className="block text-sm">Observations<textarea value={selected.notes} onChange={(event) => setSelected({ ...selected, notes: event.target.value })} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" /></label>
             <CommercialDetailsFields type={selected.document_type} details={selected.details} onChange={(key, value) => setSelected({ ...selected, details: { ...selected.details, [key]: value } })} />
-            <CommercialCompanySignature
-              signerName={String(selected.details.companySignatory || "")}
-              signature={String(selected.details.companySignatureImage || "")}
-              configuredSignature={configuredCompanySignature}
-              onChange={(value) => setSelected({ ...selected, details: { ...selected.details, companySignatureImage: value || undefined } })}
-            />
           </div>}
           {!selected.archived_at && ((selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status)) ||
             (selected.document_type !== "contract" && selected.status === "issued")) && <section className="space-y-4">
@@ -4467,7 +4429,7 @@ function CommercialDocuments({ run }: {
           {selected.parent_document_id && <p className="text-xs">Avenant du document #{selected.parent_document_id} · {selected.amendment_reason}</p>}
           {selected.printed_at && <p className="text-xs"><b>Imprimé le</b> {new Date(selected.printed_at).toLocaleString("fr-FR")}</p>}
           <section><h3 className="mb-2 text-sm font-semibold">Historique, versions et preuves PDF</h3><div className="space-y-2 text-xs">{selected.versions?.map((version) => <p key={version.version}>Version {version.version} · {new Date(version.created_at).toLocaleString("fr-FR")}</p>)}{selected.artifacts?.map((artifact) => <div key={artifact.id} className="flex flex-wrap items-center gap-2 border-t pt-2"><span>{artifact.artifact_type} · {artifact.filename} · SHA-256 {artifact.sha256.slice(0, 16)}…</span>{artifact.artifact_type !== "signed" && <button onClick={() => void downloadArtifact(artifact.id, artifact.filename)} className="border px-2 py-1">Télécharger l’archive</button>}<button onClick={() => void verifyArtifact(artifact.id)} className="border px-2 py-1">Vérifier</button></div>)}{selected.history?.map((entry, index) => <p key={`${entry.action}-${index}`}>{entry.action} · {new Date(entry.created_at).toLocaleString("fr-FR")}</p>)}</div></section>
-          <div className="sticky bottom-0 z-30 -mb-4 mt-4 min-w-0 max-w-full border-t border-[#e8e5de] bg-[#fbfaf7]/95 p-3 backdrop-blur dark:border-[#2b342c] dark:bg-[#171d18]/95 sm:-mb-6 sm:p-4">
+          <div className="sticky bottom-0 z-30 mt-4 min-w-0 max-w-full border-t border-[#e8e5de] bg-[#fbfaf7] p-3 dark:border-[#2b342c] dark:bg-[#171d18] sm:p-4">
             <div className="flex min-w-0 max-w-full flex-wrap gap-2">
               <button disabled={editingDraft} onClick={() => void preview(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Eye size={14} />Aperçu PDF</button>
               <button disabled={editingDraft} onClick={() => void download(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Download size={14} />Télécharger</button>
