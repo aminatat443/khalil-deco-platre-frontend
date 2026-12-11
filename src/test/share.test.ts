@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildDocumentFile,
+  commercialDocumentShareCaption,
   documentShareCaption,
   nativeFileSharingAvailable,
   shareFileWithSheet,
@@ -105,6 +106,12 @@ describe("shareFileWithSheet", () => {
   it("creates a caption for an invoice and trims the customer name", () => {
     expect(documentShareCaption("facture", "FAC-24", "  Aminata Diallo  ")).toBe(
       "Bonjour Aminata Diallo,\n\nVeuillez trouver ci-joint votre facture FAC-24 de Khalil Déco Plâtre.",
+    );
+  });
+
+  it("creates a caption for a commercial contract or receipt", () => {
+    expect(commercialDocumentShareCaption(" Réception des travaux ", "REC-25", "  Aminata Diallo  ")).toBe(
+      "Bonjour Aminata Diallo,\n\nVeuillez trouver ci-joint votre réception des travaux REC-25 de Khalil Déco Plâtre.",
     );
   });
 

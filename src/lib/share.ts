@@ -25,6 +25,10 @@ export function documentShareCaption(kind: "devis" | "facture", reference: strin
   return `Bonjour ${customerName.trim()},\n\nVeuillez trouver ci-joint votre ${documentLabel} ${reference} de Khalil Déco Plâtre.`;
 }
 
+export function commercialDocumentShareCaption(documentType: string, reference: string, customerName: string): string {
+  return `Bonjour ${customerName.trim()},\n\nVeuillez trouver ci-joint votre ${documentType.trim().toLocaleLowerCase("fr-FR")} ${reference} de Khalil Déco Plâtre.`;
+}
+
 /** Hands the PDF and its caption to the native share sheet — never a link. */
 export async function shareFileWithSheet(file: File, text?: string): Promise<ShareOutcome> {
   if (!nativeFileSharingAvailable()) return { status: "unsupported" };
