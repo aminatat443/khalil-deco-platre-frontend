@@ -52,20 +52,7 @@
 </head>
 
   <body>
-    <div id="root">
-      <main id="startup-fallback" role="status" style="min-height:100vh;display:grid;place-content:center;gap:12px;padding:24px;background:#f5f4f0;color:#29352f;font-family:sans-serif;text-align:center">
-        <p id="startup-message" style="margin:0">Chargement de l’application…</p>
-        <button id="startup-retry" type="button" hidden onclick="window.location.reload()" style="justify-self:center;padding:10px 16px;border:0;background:#293b32;color:white;cursor:pointer">Recharger l’application</button>
-      </main>
-    </div>
-    <script>
-      window.setTimeout(() => {
-        const fallback = document.getElementById("startup-fallback");
-        if (!fallback) return;
-        document.getElementById("startup-message").textContent = "L’application ne s’est pas chargée. Rechargez la page pour réessayer.";
-        document.getElementById("startup-retry").hidden = false;
-      }, 12000);
-    </script>
+  <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
