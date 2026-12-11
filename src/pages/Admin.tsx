@@ -4347,6 +4347,22 @@ function CommercialDocuments({ run }: {
           </section>}
           {selected.document_type === "handover" && !editingDraft && <HandoverItemsSummary details={selected.details} />}
           {!editingDraft && <CommercialDetailsSummary type={selected.document_type} details={selected.details} clientSignature={clientSignaturePreview} />}
+          {selected.status === "draft" && !selected.archived_at && !editingDraft && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
+            <div>
+              <h3 className="font-semibold">Zones de signature</h3>
+              <p className="mt-1 text-xs text-[#73786f]">Ces emplacements sont prévus dans le document. Aucune signature n’est enregistrée sur ce brouillon; préparez ou émettez le document pour le signer.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                { label: "Représentant de l’entreprise", name: selected.details.companySignatory || " " },
+                { label: "Client / destinataire", name: selected.details.clientSignatory || selected.details.recipientName || selected.details.receivedBy || selected.customer.name },
+              ].map((party) => <div key={party.label} className="min-w-0 border border-dashed border-[#c6c8c0] p-3 dark:border-[#465047]">
+                <p className="font-medium">{party.label}</p>
+                <p className="mt-1 truncate text-xs text-[#73786f]">{party.name}</p>
+                <div className="mt-8 border-t border-[#c6c8c0] pt-1 text-[11px] text-[#73786f] dark:border-[#465047]">Signature · Date</div>
+              </div>)}
+            </div>
+          </section>}
           {selected.document_type === "reception" && <ReceptionItemsEditor
             quote={selected.snapshot?.quote}
             assessments={selected.snapshot?.receptionItems || emptyReceptionAssessments(selected.snapshot?.quote)}

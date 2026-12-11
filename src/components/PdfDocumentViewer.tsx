@@ -131,7 +131,7 @@ export default function PdfDocumentViewer({ url }: { url: string }) {
 
   return (
     <div data-modal-scroll="" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-[#525659] px-3 py-4 sm:px-6 sm:py-6">
-      <div className="mx-auto w-full max-w-[840px] space-y-5">
+      <div className="mx-auto flex min-h-full w-full max-w-[840px] flex-col justify-center space-y-5">
         {error ? (
           <p role="alert" className="border border-white/20 bg-white px-4 py-3 text-sm text-[#293b32]">
             Impossible d’afficher toutes les pages. Téléchargez le PDF pour le consulter.
