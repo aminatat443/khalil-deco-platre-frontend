@@ -29,13 +29,14 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
   busy?: boolean;
+  footer?: React.ReactNode;
   scrollClassName?: string;
 };
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, scrollClassName, children, busy = false, onEscapeKeyDown, onInteractOutside, ...props }, ref) => (
+>(({ className, footer, scrollClassName, children, busy = false, onEscapeKeyDown, onInteractOutside, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
@@ -59,6 +60,7 @@ const DialogContent = React.forwardRef<
       <div data-modal-scroll="" className={cn("min-h-0 flex flex-col gap-4 overflow-y-auto overscroll-contain", scrollClassName)}>
         {children}
       </div>
+      {footer}
       <DialogPrimitive.Close
         aria-label="Fermer la fenêtre"
         data-modal-close=""

@@ -4118,6 +4118,69 @@ function CommercialDocuments({ run }: {
     if (pdfPreview) URL.revokeObjectURL(pdfPreview.url);
     setPdfPreview(null);
   };
+  const selectedActionFooter = selected && <div className="max-h-[45dvh] shrink-0 overflow-y-auto border-t border-[#e8e5de] bg-[#fbfaf7] p-3 dark:border-[#2b342c] dark:bg-[#171d18] sm:p-4">
+    <div className="flex min-w-0 max-w-full flex-wrap gap-2">
+      <button disabled={editingDraft} onClick={() => void preview(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Eye size={14} />Aperçu PDF</button>
+      <button disabled={editingDraft} onClick={() => void download(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Download size={14} />Télécharger</button>
+      <button disabled={editingDraft} onClick={() => print(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Printer size={14} />Imprimer</button>
+      <button disabled={editingDraft || Boolean(sharingDocument)} onClick={() => void share(selected)} className="inline-flex min-h-10 items-center gap-2 border border-[#c6d1c7] px-3 text-xs disabled:opacity-50">{sharingDocument === selected.number ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}Partager</button>
+      {selected.status === "draft" && !selected.archived_at && <>
+        {editingDraft
+          ? <>
+            <button onClick={() => { void openDocument(selected); }} className="min-h-10 border px-3 text-xs">Annuler les modifications</button>
+            <button onClick={() => void saveDraft(selected)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white">Enregistrer</button>
+          </>
+          : <>
+            <button onClick={() => setEditingDraft(true)} className="min-h-10 border px-3 text-xs">Modifier</button>
+            <button
+              disabled={selected.document_type === "reception" && hasUnassessedReceptionItems(selected)}
+              onClick={() => void (selected.document_type === "contract" ? prepareClientSignature(selected) : finalize(selected))}
+              className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50"
+            >{selected.document_type === "contract" ? "Préparer le contrat" : "Émettre"}</button>
+          </>}
+      </>}
+      {selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.archived_at && <>
+        {!selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <button disabled={signingLinkBusy} onClick={() => void createClientSigningLink(selected)} className="min-h-10 border border-[#c6d1c7] px-3 text-xs">{signingLinkBusy ? "Création…" : "Lien client (facultatif)"}</button>}
+        {selected.signatureRecords?.some((signature) => signature.role === "company") && (selected.signatureRecords?.some((signature) => signature.role === "client") || Boolean(selected.client_signed_externally_at)) && <button onClick={() => void finalizeContract(selected)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white">Finaliser et archiver</button>}
+        <button onClick={() => void openDocument(selected)} className="min-h-10 border px-3 text-xs">Actualiser</button>
+      </>}
+      {selected.status === "signed" && !selected.archived_at && <button onClick={() => void createAmendment(selected)} className="min-h-10 border px-3 text-xs">Créer un avenant</button>}
+      {selected.status !== "cancelled" && !selected.archived_at && !editingDraft && <button onClick={() => void cancelDocument(selected)} className="min-h-10 border px-3 text-xs">Annuler</button>}
+      {selected.archived_at
+        ? <>
+          <button onClick={() => void restoreDocument(selected)} className="min-h-10 border px-3 text-xs">Restaurer</button>
+          <button onClick={() => void permanentlyDeleteDocument(selected)} className="min-h-10 border border-red-200 px-3 text-xs text-red-700 dark:border-red-900 dark:text-red-300">Supprimer définitivement</button>
+        </>
+        : !editingDraft && <button onClick={() => void archiveDocument(selected)} className="min-h-10 border px-3 text-xs">Archiver</button>}
+    </div>
+    {!selected.archived_at && !editingDraft &&
+      ((selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status)) ||
+        (selected.document_type !== "contract" && selected.status === "issued")) && <div className="mt-3 grid w-full gap-3 border-t pt-3 sm:grid-cols-2">
+        <label className="block min-w-0 text-xs sm:col-span-2">Date de signature (facultative)
+          <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
+        </label>
+        {(selected.document_type !== "contract" || !selected.signatureRecords?.some((signature) => signature.role === "company")) && <div className="space-y-2">
+          <label className="block min-w-0 text-xs">Nom du représentant
+            <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
+          </label>
+          {!selected.signatureRecords?.some((signature) => signature.role === "company") && <button onClick={() => void recordExternalCommercialSignature(selected, "company", outsideCompanyName)} className="min-h-9 border px-3 text-xs">Consigner signature entreprise hors app</button>}
+        </div>}
+        {(selected.document_type !== "contract" || !selected.client_signed_externally_at) && !selected.signatureRecords?.some((signature) => signature.role === "client") && <div className="min-w-0 space-y-2">
+          {selected.document_type === "contract"
+            ? <p className="text-xs">Client : <strong>{outsideClientName}</strong></p>
+            : <label className="block min-w-0 text-xs">Nom du client
+              <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
+            </label>}
+          <button onClick={() => void (selected.document_type === "contract"
+            ? recordExternalClientSignature(selected)
+            : recordExternalCommercialSignature(selected, "client", outsideClientName))} className="min-h-9 border px-3 text-xs">Consigner signature client hors app</button>
+        </div>}
+      </div>}
+    {signingLink && !selected.archived_at && selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
+      <span className="min-w-0 flex-1 break-all">{signingLink.url}<span className="mt-1 block text-[#73786f]">Valable jusqu’au {new Date(signingLink.expiresAt).toLocaleString("fr-FR")} ou jusqu’à l’enregistrement de la signature client · utilisable une seule fois</span></span>
+      <button onClick={() => void copyClientSigningLink()} className="min-h-9 border px-3">Copier le lien</button>
+    </div>}
+  </div>;
 
   return <>
     <PageTitle eyebrow="GESTION COMMERCIALE" title="Contrats & réceptions"
@@ -4283,7 +4346,7 @@ function CommercialDocuments({ run }: {
       </DialogContent>
     </Dialog>
     <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-      <DialogContent onInteractOutside={keepDialogAroundShareTray} scrollClassName="flex-1 gap-0 overflow-x-hidden" className="flex max-h-[92dvh] min-h-0 w-[calc(100vw-1rem)] max-w-2xl min-w-0 flex-col overflow-hidden border-[#e8e5de] bg-[#fbfaf7] dark:border-[#2b342c] dark:bg-[#171d18]">
+      <DialogContent onInteractOutside={keepDialogAroundShareTray} footer={selectedActionFooter} scrollClassName="flex-1 gap-0 overflow-x-hidden" className="flex max-h-[92dvh] min-h-0 w-[calc(100vw-1rem)] max-w-2xl min-w-0 flex-col overflow-hidden border-[#e8e5de] bg-[#fbfaf7] dark:border-[#2b342c] dark:bg-[#171d18]">
         {selected && <><DialogHeader><DialogTitle className="font-heading text-2xl">{selected.typeLabel} · {selected.number}</DialogTitle><DialogDescription>{selected.customer.name} · Devis {selected.quoteNumber} · {commercialDocumentStatusLabels[selected.status]}</DialogDescription></DialogHeader>
           <section className="space-y-2 border bg-white p-4 text-sm dark:bg-[#1b221c]">
             <p><b>Projet :</b> {selectedQuoteDetails?.project.location || "—"}</p>
@@ -4429,69 +4492,6 @@ function CommercialDocuments({ run }: {
           {selected.parent_document_id && <p className="text-xs">Avenant du document #{selected.parent_document_id} · {selected.amendment_reason}</p>}
           {selected.printed_at && <p className="text-xs"><b>Imprimé le</b> {new Date(selected.printed_at).toLocaleString("fr-FR")}</p>}
           <section><h3 className="mb-2 text-sm font-semibold">Historique, versions et preuves PDF</h3><div className="space-y-2 text-xs">{selected.versions?.map((version) => <p key={version.version}>Version {version.version} · {new Date(version.created_at).toLocaleString("fr-FR")}</p>)}{selected.artifacts?.map((artifact) => <div key={artifact.id} className="flex flex-wrap items-center gap-2 border-t pt-2"><span>{artifact.artifact_type} · {artifact.filename} · SHA-256 {artifact.sha256.slice(0, 16)}…</span>{artifact.artifact_type !== "signed" && <button onClick={() => void downloadArtifact(artifact.id, artifact.filename)} className="border px-2 py-1">Télécharger l’archive</button>}<button onClick={() => void verifyArtifact(artifact.id)} className="border px-2 py-1">Vérifier</button></div>)}{selected.history?.map((entry, index) => <p key={`${entry.action}-${index}`}>{entry.action} · {new Date(entry.created_at).toLocaleString("fr-FR")}</p>)}</div></section>
-          <div className="mt-4 min-w-0 max-w-full border-t border-[#e8e5de] bg-[#fbfaf7] p-3 dark:border-[#2b342c] dark:bg-[#171d18] sm:p-4">
-            <div className="flex min-w-0 max-w-full flex-wrap gap-2">
-              <button disabled={editingDraft} onClick={() => void preview(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Eye size={14} />Aperçu PDF</button>
-              <button disabled={editingDraft} onClick={() => void download(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Download size={14} />Télécharger</button>
-              <button disabled={editingDraft} onClick={() => print(selected)} className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Printer size={14} />Imprimer</button>
-              <button disabled={editingDraft || Boolean(sharingDocument)} onClick={() => void share(selected)} className="inline-flex min-h-10 items-center gap-2 border border-[#c6d1c7] px-3 text-xs disabled:opacity-50">{sharingDocument === selected.number ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}Partager</button>
-              {selected.status === "draft" && !selected.archived_at && <>
-                {editingDraft
-                  ? <>
-                    <button onClick={() => { void openDocument(selected); }} className="min-h-10 border px-3 text-xs">Annuler les modifications</button>
-                    <button onClick={() => void saveDraft(selected)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white">Enregistrer</button>
-                  </>
-                  : <>
-                    <button onClick={() => setEditingDraft(true)} className="min-h-10 border px-3 text-xs">Modifier</button>
-                    <button
-                      disabled={selected.document_type === "reception" && hasUnassessedReceptionItems(selected)}
-                      onClick={() => void (selected.document_type === "contract" ? prepareClientSignature(selected) : finalize(selected))}
-                      className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50"
-                    >{selected.document_type === "contract" ? "Préparer le contrat" : "Émettre"}</button>
-                  </>}
-              </>}
-              {selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.archived_at && <>
-                {!selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <button disabled={signingLinkBusy} onClick={() => void createClientSigningLink(selected)} className="min-h-10 border border-[#c6d1c7] px-3 text-xs">{signingLinkBusy ? "Création…" : "Lien client (facultatif)"}</button>}
-                {selected.signatureRecords?.some((signature) => signature.role === "company") && (selected.signatureRecords?.some((signature) => signature.role === "client") || Boolean(selected.client_signed_externally_at)) && <button onClick={() => void finalizeContract(selected)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white">Finaliser et archiver</button>}
-                <button onClick={() => void openDocument(selected)} className="min-h-10 border px-3 text-xs">Actualiser</button>
-              </>}
-              {selected.status === "signed" && !selected.archived_at && <button onClick={() => void createAmendment(selected)} className="min-h-10 border px-3 text-xs">Créer un avenant</button>}
-              {selected.status !== "cancelled" && !selected.archived_at && !editingDraft && <button onClick={() => void cancelDocument(selected)} className="min-h-10 border px-3 text-xs">Annuler</button>}
-              {selected.archived_at
-                ? <>
-                  <button onClick={() => void restoreDocument(selected)} className="min-h-10 border px-3 text-xs">Restaurer</button>
-                  <button onClick={() => void permanentlyDeleteDocument(selected)} className="min-h-10 border border-red-200 px-3 text-xs text-red-700 dark:border-red-900 dark:text-red-300">Supprimer définitivement</button>
-                </>
-                : !editingDraft && <button onClick={() => void archiveDocument(selected)} className="min-h-10 border px-3 text-xs">Archiver</button>}
-            </div>
-            {!selected.archived_at && !editingDraft &&
-              ((selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status)) ||
-                (selected.document_type !== "contract" && selected.status === "issued")) && <div className="mt-3 grid w-full gap-3 border-t pt-3 sm:grid-cols-2">
-                <label className="block min-w-0 text-xs sm:col-span-2">Date de signature (facultative)
-                  <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
-                </label>
-                {(selected.document_type !== "contract" || !selected.signatureRecords?.some((signature) => signature.role === "company")) && <div className="space-y-2">
-                  <label className="block min-w-0 text-xs">Nom du représentant
-                    <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
-                  </label>
-                  {!selected.signatureRecords?.some((signature) => signature.role === "company") && <button onClick={() => void recordExternalCommercialSignature(selected, "company", outsideCompanyName)} className="min-h-9 border px-3 text-xs">Consigner signature entreprise hors app</button>}
-                </div>}
-                {(selected.document_type !== "contract" || !selected.client_signed_externally_at) && !selected.signatureRecords?.some((signature) => signature.role === "client") && <div className="min-w-0 space-y-2">
-                  {selected.document_type === "contract"
-                    ? <p className="text-xs">Client : <strong>{outsideClientName}</strong></p>
-                    : <label className="block min-w-0 text-xs">Nom du client
-                      <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#1b221c]" />
-                    </label>}
-                  <button onClick={() => void (selected.document_type === "contract"
-                    ? recordExternalClientSignature(selected)
-                    : recordExternalCommercialSignature(selected, "client", outsideClientName))} className="min-h-9 border px-3 text-xs">Consigner signature client hors app</button>
-                </div>}
-              </div>}
-            {signingLink && !selected.archived_at && selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
-              <span className="min-w-0 flex-1 break-all">{signingLink.url}<span className="mt-1 block text-[#73786f]">Valable jusqu’au {new Date(signingLink.expiresAt).toLocaleString("fr-FR")} ou jusqu’à l’enregistrement de la signature client · utilisable une seule fois</span></span>
-              <button onClick={() => void copyClientSigningLink()} className="min-h-9 border px-3">Copier le lien</button>
-            </div>}
-          </div>
         </>}
       </DialogContent>
     </Dialog>
