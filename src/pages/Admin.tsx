@@ -24,6 +24,7 @@ import {
   ChevronRight,
   ClipboardList,
   CircleDollarSign,
+  Copy,
   DatabaseBackup,
   Download,
   Eye,
@@ -32,6 +33,7 @@ import {
   FileText,
   Images,
   LayoutDashboard,
+  Link2,
   Loader2,
   LogOut,
   Trash2,
@@ -141,7 +143,7 @@ type Quote = {
     discount?: number;
   };
   totals: { subtotal: number; discount: number; total: number };
-  company?: { name?: string; whatsapp?: string };
+  company?: { name?: string; whatsapp?: string; signature?: string; manager?: string };
   items: Array<{
     key?: string;
     kind?: string;
@@ -168,6 +170,15 @@ type Quote = {
     created_at: string;
     snapshot: { totals: { total: number }; project?: { commercialTerms?: { reason?: string } } };
   }>;
+  signatures?: DocumentSignature[];
+};
+type DocumentSignature = {
+  id: number;
+  role: "company" | "client";
+  signer_name: string;
+  recorded_at: string;
+  active: boolean | number;
+  quote_version?: number;
 };
 type Invoice = {
   id: number;
@@ -185,6 +196,7 @@ type Invoice = {
   company?: { name: string; legalName?: string; description?: string; sector?: string; slogan?: string; address: string; city?: string; country?: string; phone: string; secondaryPhone?: string; email: string; website?: string; whatsapp?: string; rccm?: string; ninea?: string; otherId?: string; showLegalName?: boolean; showDescription?: boolean; showSector?: boolean; showSlogan?: boolean; showAddress?: boolean; showPhone?: boolean; showSecondaryPhone?: boolean; showEmail?: boolean; showWebsite?: boolean; showRccm?: boolean; showNinea?: boolean; showOtherId?: boolean; signature?: string; stamp?: string; manager?: string; managerRole?: string; showManager?: boolean };
   payments?: Array<{ amount: number; method: string; reference?: string | null; paid_at: string; invoice_number?: string }>;
   history?: Array<{ action: string; created_at: string }>;
+  signatures?: DocumentSignature[];
   paid: number;
   remaining: number;
 };
@@ -2413,6 +2425,21 @@ function Quotes({
             </section>
             {selectedQuote.versions?.length ? <section className="mx-5 sm:mx-7"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">VERSIONS COMMERCIALES</h3><div className="mt-2 divide-y divide-[#e8e5de] dark:divide-[#2b342c] border-y border-[#e8e5de] dark:border-[#2b342c]">{selectedQuote.versions.map((version) => <div key={version.version} className="flex flex-wrap justify-between gap-2 py-2 text-xs"><span><strong>Version {version.version}</strong> · {version.change_type}{version.reason ? ` · ${version.reason}` : ""}{version.version === selectedQuote.accepted_version ? " · ACCEPTÉE" : ""}</span><span>{formatCurrency(version.snapshot.totals.total)} · {new Date(version.created_at).toLocaleString("fr-FR")}</span></div>)}</div></section> : null}
             {selectedQuote.history?.length ? <section className="mx-5 sm:mx-7"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">HISTORIQUE</h3><div className="mt-2 space-y-2">{selectedQuote.history.slice(0, 5).map((entry, index) => <p key={`${entry.created_at}-${index}`} className="text-xs text-[#687068] dark:text-[#b3bcb2]">{new Date(entry.created_at).toLocaleString("fr-FR")} · {entry.action}</p>)}</div></section> : null}
+            <DocumentSignatureControls
+              kind="quote"
+              documentId={selectedQuote.id}
+              number={selectedQuote.number}
+              version={selectedQuote.version}
+              acceptedVersion={selectedQuote.accepted_version}
+              signerName={selectedQuote.company?.manager || selectedQuote.company?.name || "Représentant de l’entreprise"}
+              configuredFilename={selectedQuote.company?.signature}
+              signatures={selectedQuote.signatures}
+              locked={Boolean(selectedQuote.accepted_at)}
+              canManage={canCreate}
+              canCreateLink={selectedQuote.status === "Devis envoyé" && !selectedQuote.accepted_at}
+              run={run}
+              onUpdated={async () => { setSelectedQuote(await api<Quote>(`/admin/quotes/${selectedQuote.id}`)); await refresh(); }}
+            />
             <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18] px-5 py-4 sm:px-7">
               {!selectedQuote.accepted_at && !["Devis accepté", "Converti en facture", "Terminé"].includes(selectedQuote.status) && <button type="button" onClick={() => void beginEditQuote(selectedQuote)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs font-medium"><Settings2 size={14} />Modifier</button>}
               {!selectedQuote.accepted_at && !["Devis accepté", "Converti en facture", "Terminé", "Devis refusé"].includes(selectedQuote.status) && <button type="button" onClick={() => beginNegotiation(selectedQuote)} className="inline-flex min-h-10 items-center gap-2 border border-[#d9e4d7] dark:border-[#31503a] bg-[#f1f6ef] dark:bg-[#1f2c22] px-3 text-xs font-medium text-[#304737] dark:text-[#cfe0d2]"><CircleDollarSign size={14} />Négocier / Ajuster le prix</button>}
@@ -2911,6 +2938,7 @@ type CommercialDocument = {
   created_at: string;
   signed_at?: string | null;
   signed_by_name?: string | null;
+  signed_client_signature_asset_id?: number | null;
   client_signed_externally_at?: string | null;
   client_signed_externally_by_name?: string | null;
   signatureRecords?: Array<{
@@ -3101,9 +3129,11 @@ function CommercialDetailsFields({
 function CommercialDetailsSummary({
   type,
   details,
+  clientSignature,
 }: {
   type: CommercialDocument["document_type"];
   details: CommercialDocumentDetails;
+  clientSignature: string;
 }) {
   const rows = commercialDocumentFields[type]
     .map((field) => {
@@ -3118,7 +3148,7 @@ function CommercialDetailsSummary({
     })
     .filter((row): row is { key: string; label: string; value: string } => row !== null);
   const signature = String(details.companySignatureImage || "");
-  if (!rows.length && !signature) return null;
+  if (!rows.length && !signature && !clientSignature) return null;
   return <section className="space-y-3 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
     <h3 className="font-semibold">Informations du document</h3>
     <dl className="grid gap-3 sm:grid-cols-2">
@@ -3129,6 +3159,10 @@ function CommercialDetailsSummary({
       {signature && <div>
         <dt className="text-xs text-[#73786f]">Signature visuelle de l’entreprise</dt>
         <dd className="mt-1"><img src={signature} alt="Signature visuelle de l’entreprise" className="h-14 max-w-48 border border-[#e8e5de] bg-white p-1 object-contain" /></dd>
+      </div>}
+      {clientSignature && <div>
+        <dt className="text-xs text-[#73786f]">Signature visuelle du client</dt>
+        <dd className="mt-1"><img src={clientSignature} alt="Signature visuelle du client" className="h-14 max-w-48 border border-[#e8e5de] bg-white p-1 object-contain" /></dd>
       </div>}
     </dl>
   </section>;
@@ -3416,6 +3450,161 @@ function CommercialCompanySignature({
   </div>;
 }
 
+function DocumentSignatureControls({
+  kind,
+  documentId,
+  number,
+  version,
+  acceptedVersion,
+  signerName,
+  configuredFilename,
+  signatures = [],
+  locked,
+  canManage,
+  canCreateLink,
+  run,
+  onUpdated,
+}: {
+  kind: "quote" | "invoice";
+  documentId: number;
+  number: string;
+  version?: number;
+  acceptedVersion?: number | null;
+  signerName: string;
+  configuredFilename?: string;
+  signatures?: DocumentSignature[];
+  locked: boolean;
+  canManage: boolean;
+  canCreateLink: boolean;
+  run: (action: () => Promise<unknown>, success?: string) => Promise<void>;
+  onUpdated: () => Promise<void>;
+}) {
+  const [signatureDraft, setSignatureDraft] = useState("");
+  const [companyImage, setCompanyImage] = useState("");
+  const [clientImage, setClientImage] = useState("");
+  const [signingLink, setSigningLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const apiPrefix = kind === "quote" ? "quotes" : "invoices";
+  const companyRecord = signatures.find((item) =>
+    item.role === "company" && Boolean(item.active) &&
+    (kind === "invoice" || item.quote_version === version));
+  const clientVersion = acceptedVersion || version;
+  const clientRecord = signatures.find((item) =>
+    item.role === "client" && Boolean(item.active) &&
+    (kind === "invoice" || item.quote_version === clientVersion));
+  const companyRecordId = companyRecord?.id;
+  const clientRecordId = clientRecord?.id;
+  const clientSigned = Boolean(clientRecord);
+
+  useEffect(() => {
+    let disposed = false;
+    let companyObjectUrl = "";
+    setSigningLink(null);
+    setSignatureDraft("");
+    setCompanyImage("");
+    setClientImage("");
+    const fetchImage = async (role: "company" | "client") => {
+      try {
+        const result = await api<{ image: string }>(`/admin/${apiPrefix}/${documentId}/signatures/${role}/image`);
+        if (!disposed && result.image) {
+          if (role === "company") setCompanyImage(result.image);
+          else setClientImage(result.image);
+        }
+      } catch (reason) {
+        toast.error(reason instanceof Error ? reason.message : "Impossible de charger l’image de signature.");
+      }
+    };
+    if (companyRecordId) void fetchImage("company");
+    else if (configuredFilename) {
+      void fetch(apiUrl(`/media/${encodeURIComponent(configuredFilename)}`), { credentials: "include", cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) throw new Error(`Impossible de charger la signature configurée (${response.status}).`);
+          return response.blob();
+        })
+        .then((image) => {
+          if (!disposed) {
+            companyObjectUrl = URL.createObjectURL(image);
+            setCompanyImage(companyObjectUrl);
+          }
+        })
+        .catch((reason: unknown) => {
+          toast.error(reason instanceof Error ? reason.message : "Impossible de charger la signature configurée.");
+        });
+    }
+    if (clientRecordId) void fetchImage("client");
+    return () => {
+      disposed = true;
+      if (companyObjectUrl) URL.revokeObjectURL(companyObjectUrl);
+    };
+  }, [apiPrefix, companyRecordId, configuredFilename, documentId, clientRecordId]);
+
+  const saveCompanySignature = () => run(async () => {
+    await api(`/admin/${apiPrefix}/${documentId}/signatures/company`, {
+      method: "POST",
+      body: JSON.stringify({ signature: signatureDraft, signerName }),
+    });
+    setSignatureDraft("");
+    await onUpdated();
+  }, "Signature de l’entreprise enregistrée pour ce document.");
+  const restoreConfiguredSignature = () => run(async () => {
+    await api(`/admin/${apiPrefix}/${documentId}/signatures/company`, { method: "DELETE" });
+    await onUpdated();
+  }, "Signature configurée rétablie.");
+  const createSigningLink = async () => {
+    setLinkBusy(true);
+    try {
+      const link = await api<{ url: string; expiresAt: string }>(`/admin/${apiPrefix}/${documentId}/signing-link`, { method: "POST" });
+      setSigningLink(link);
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Le lien de signature n’a pas pu être créé.");
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+  const copySigningLink = () => {
+    if (!signingLink) return;
+    if (!navigator.clipboard?.writeText) {
+      toast.error("La copie automatique n’est pas disponible dans ce navigateur.");
+      return;
+    }
+    void navigator.clipboard.writeText(signingLink.url)
+      .then(() => toast.success("Lien de signature copié."))
+      .catch(() => toast.error("Copie impossible. Sélectionnez le lien pour le copier."));
+  };
+
+  return <section className="mx-5 space-y-4 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4 sm:mx-7">
+    <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">La signature configurée dans les paramètres reste utilisée par défaut. Une signature propre à ce document peut la remplacer.</p></div>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
+        <p className="text-xs font-semibold">Signature de l’entreprise</p>
+        {companyImage
+          ? <img src={companyImage} alt="Signature de l’entreprise appliquée au document" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />
+          : <p className="text-xs text-[#73786f]">Aucune signature configurée.</p>}
+        {canManage && !locked && <>
+          <SignatureCapture signerName={signerName} signature={signatureDraft} onChange={setSignatureDraft} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void saveCompanySignature()} disabled={!signatureDraft} className="min-h-9 border border-[#d9e4d7] bg-[#f1f6ef] px-3 text-xs font-medium text-[#304737] disabled:opacity-50">Enregistrer pour ce document</button>
+            {companyRecord && <button type="button" onClick={() => void restoreConfiguredSignature()} className="min-h-9 border px-3 text-xs">Utiliser la signature configurée</button>}
+          </div>
+        </>}
+        {locked && <p className="text-xs text-[#73786f]">La version signée est verrouillée.</p>}
+      </div>
+      <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
+        <p className="text-xs font-semibold">{kind === "quote" ? "Acceptation du devis par le client" : "Accusé de réception de la facture"}</p>
+        {clientRecord
+          ? <div className="space-y-2 text-xs"><p>Signé par <strong>{clientRecord.signer_name}</strong> · {new Date(clientRecord.recorded_at).toLocaleString("fr-FR")}</p>{clientImage && <img src={clientImage} alt="Signature enregistrée du client" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />}{kind === "invoice" && <p className="text-[#73786f]">La signature confirme la réception et ne modifie pas le paiement.</p>}</div>
+          : <p className="text-xs text-[#73786f]">Aucune signature client enregistrée.</p>}
+        {canManage && canCreateLink && !clientSigned && <button type="button" onClick={() => void createSigningLink()} disabled={linkBusy} className="inline-flex min-h-9 items-center gap-2 border border-[#d9e4d7] bg-[#f1f6ef] px-3 text-xs font-medium text-[#304737] disabled:opacity-50"><Link2 size={14} />{linkBusy ? "Création…" : "Créer / régénérer le lien (révoque le précédent)"}</button>}
+        {signingLink && <div className="space-y-2 border-t border-[#efede7] pt-2">
+          <p className="text-xs">Lien valable jusqu’au {new Date(signingLink.expiresAt).toLocaleString("fr-FR")}.</p>
+          <div className="flex gap-2"><input readOnly value={signingLink.url} className="h-9 min-w-0 flex-1 border border-[#dedbd3] bg-white px-2 text-xs dark:border-[#333d34] dark:bg-[#171d18]" /><button type="button" onClick={copySigningLink} aria-label="Copier le lien de signature" className="inline-flex min-h-9 items-center gap-1 border px-2 text-xs"><Copy size={13} />Copier</button></div>
+          <p className="text-[11px] text-[#73786f]">Créer un nouveau lien révoque le précédent. Le lien expire après signature ou au bout de sept jours.</p>
+        </div>}
+      </div>
+    </div>
+  </section>;
+}
+
 function CommercialDocuments({ run }: {
   run: (action: () => Promise<unknown>, success?: string) => Promise<void>;
 }) {
@@ -3457,6 +3646,10 @@ function CommercialDocuments({ run }: {
   const [reservationCorrections, setReservationCorrections] = useState<Record<number, string>>({});
   const [details, setDetails] = useState<CommercialDocumentDetails>(() => emptyCommercialDocumentDetails("contract"));
   const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string } | null>(null);
+  const [clientSignaturePreview, setClientSignaturePreview] = useState("");
+  const clientSignatureImagePath = selected?.document_type === "contract" && selected.signed_client_signature_asset_id
+    ? `/admin/commercial-documents/${selected.id}/signatures/client/image`
+    : "";
   const refresh = useCallback(async () => {
     const [documents, options] = await Promise.all([
       api<CommercialDocument[]>(`/admin/commercial-documents?archived=${archiveView}`),
@@ -3487,6 +3680,26 @@ function CommercialDocuments({ run }: {
     setSigningLink(null);
     setEditingDraft(false);
   }, [selected?.id]);
+  useEffect(() => {
+    let disposed = false;
+    let objectUrl = "";
+    setClientSignaturePreview("");
+    if (!clientSignatureImagePath) return;
+    void api<Blob>(clientSignatureImagePath)
+      .then((image) => {
+        objectUrl = URL.createObjectURL(image);
+        if (disposed) {
+          URL.revokeObjectURL(objectUrl);
+          return;
+        }
+        setClientSignaturePreview(objectUrl);
+      })
+      .catch((reason: unknown) => toast.error(reason instanceof Error ? reason.message : "Impossible de charger la signature du client."));
+    return () => {
+      disposed = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [clientSignatureImagePath]);
 
   const visible = items.filter((item) => {
     const text = `${item.number} ${item.quoteNumber} ${item.customer.name}`.toLowerCase();
@@ -3861,7 +4074,7 @@ function CommercialDocuments({ run }: {
             <td className="px-4 py-3"><Status status={commercialDocumentStatusLabels[item.status]} />{item.archived_at && <p className="mt-1 text-[11px] text-[#85877f]">Archivé le {new Date(item.archived_at).toLocaleDateString("fr-FR")}</p>}</td>
             <td className="px-4 py-3 text-xs">{new Date(item.created_at).toLocaleDateString("fr-FR")}</td>
             <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}><div className="flex flex-wrap gap-1.5">
-              <button aria-label={`Aperçu ${item.number}`} onClick={() => void preview(item)} className="border px-2 py-2 text-xs"><Eye size={14} /></button>
+              <button aria-label={`Voir les détails de ${item.number}`} onClick={() => openDocument(item)} className="border px-2 py-2 text-xs"><Eye size={14} /></button>
               <button aria-label={`Télécharger ${item.number}`} onClick={() => void download(item)} className="border px-2 py-2 text-xs"><Download size={14} /></button>
               <button aria-label={`Imprimer ${item.number}`} onClick={() => print(item)} className="border px-2 py-2 text-xs"><Printer size={14} /></button>
               {!item.archived_at && item.status === "draft" && <button
@@ -3983,8 +4196,9 @@ function CommercialDocuments({ run }: {
           <button onClick={() => setCreateOpen(false)} className="min-h-11 px-3 text-sm text-[#73786f] hover:text-[#293b32]">Fermer</button>
           <div className="flex gap-2">
             {createStep > 0 && <button onClick={() => setCreateStep((step) => step - 1)} className="min-h-11 border border-[#dedbd3] px-4 text-sm">Précédent</button>}
+            {createStep === 1 && <button type="button" disabled={!canAdvanceCreate} onClick={() => void create()} className="min-h-11 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer le brouillon</button>}
             {createStep < 2
-              ? <button disabled={!canAdvanceCreate} onClick={() => setCreateStep((step) => step + 1)} className="inline-flex min-h-11 items-center gap-2 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Continuer<ChevronRight size={16} /></button>
+              ? <button type="button" disabled={!canAdvanceCreate} onClick={() => setCreateStep((step) => step + 1)} className="inline-flex min-h-11 items-center gap-2 border border-[#dedbd3] px-4 text-sm font-semibold text-[#293b32] disabled:opacity-50 dark:border-[#333d34] dark:text-[#e9ece6]">{createStep === 1 ? "Voir le récapitulatif" : "Continuer"}<ChevronRight size={16} /></button>
               : <button disabled={!selectedQuote || !validDetails || (type === "payment" && !paymentId) || (type === "reception" && (!reservations.trim() || receptionItems.length !== selectedQuote.items.length))} onClick={() => void create()} className="min-h-11 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer le brouillon</button>}
           </div>
         </div>
@@ -4023,7 +4237,7 @@ function CommercialDocuments({ run }: {
             <p className="text-xs text-[#73786f]">PDF final archivé le {selected.signed_at ? new Date(selected.signed_at).toLocaleString("fr-FR") : "—"}.</p>
           </section>}
           {selected.document_type === "handover" && !editingDraft && <HandoverItemsSummary details={selected.details} />}
-          {!editingDraft && <CommercialDetailsSummary type={selected.document_type} details={selected.details} />}
+          {!editingDraft && <CommercialDetailsSummary type={selected.document_type} details={selected.details} clientSignature={clientSignaturePreview} />}
           {selected.document_type === "reception" && <ReceptionItemsEditor
             quote={selected.snapshot?.quote}
             assessments={selected.snapshot?.receptionItems || emptyReceptionAssessments(selected.snapshot?.quote)}
@@ -4647,6 +4861,19 @@ function Invoices({
             </div>
             <section className="mx-5 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] sm:mx-7"><div className="border-b border-[#efede7] dark:border-[#262e27] px-4 py-3"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">PRESTATIONS</h3></div><div className="divide-y divide-[#efede7] dark:divide-[#262e27]">{(selectedInvoice.items || []).map((item, index) => <div key={item.key || `${item.label}-${index}`} className="flex flex-wrap justify-between gap-3 px-4 py-3 text-xs"><span>{item.label} · {item.quantity} {item.unit} × {formatCurrency(item.unitPrice)}</span><span className="font-semibold">{formatCurrency(item.amount)}</span></div>)}</div><div className="space-y-1 border-t border-[#efede7] dark:border-[#262e27] px-4 py-3 text-xs"><div className="flex justify-between"><span>Sous-total</span><span>{formatCurrency(selectedInvoice.totals.subtotal || selectedInvoice.totals.total)}</span></div>{Boolean(selectedInvoice.totals.discount) && <div className="flex justify-between"><span>Remise</span><span>- {formatCurrency(selectedInvoice.totals.discount || 0)}</span></div>}<div className="flex justify-between text-sm font-semibold"><span>Total</span><span>{formatCurrency(selectedInvoice.totals.total)}</span></div><div className="flex justify-between"><span>Payé</span><span>{formatCurrency(selectedInvoice.paid)}</span></div><div className="flex justify-between font-semibold"><span>Reste à payer</span><span>{formatCurrency(selectedInvoice.remaining)}</span></div></div></section>
             {selectedInvoice.payments?.length ? <section className="mx-5 mt-5 sm:mx-7"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">PAIEMENTS</h3><div className="mt-2 divide-y divide-[#e8e5de] dark:divide-[#2b342c]">{selectedInvoice.payments.map((payment, index) => <p key={`${payment.paid_at}-${index}`} className="py-2 text-xs">{new Date(payment.paid_at).toLocaleDateString("fr-FR")} · {payment.method}{payment.invoice_number ? ` · Facture ${payment.invoice_number}` : ""}{payment.reference ? ` · ${payment.reference}` : ""} · {formatCurrency(payment.amount)}</p>)}</div></section> : null}
+            <DocumentSignatureControls
+              kind="invoice"
+              documentId={selectedInvoice.id}
+              number={selectedInvoice.number}
+              signerName={selectedInvoice.company?.manager || selectedInvoice.company?.name || "Représentant de l’entreprise"}
+              configuredFilename={selectedInvoice.company?.signature}
+              signatures={selectedInvoice.signatures}
+              locked={Boolean(selectedInvoice.signatures?.some((item) => item.role === "client" && Boolean(item.active)))}
+              canManage={canDelete}
+              canCreateLink={selectedInvoice.status !== "Annulée" && selectedInvoice.status !== "Rectifiée" && !selectedInvoice.correctedByNumber}
+              run={run}
+              onUpdated={async () => { setSelectedInvoice(await api<Invoice>(`/admin/invoices/${selectedInvoice.id}`)); await refresh(); }}
+            />
             <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18] px-5 py-4 sm:px-7"><button onClick={() => previewInvoicePdf(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Eye size={14} />Aperçu PDF</button><button onClick={() => printInvoice(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Printer size={14} />Imprimer</button><button onClick={() => download(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Download size={14} />PDF</button>{selectedInvoice.status !== "Annulée" && selectedInvoice.status !== "Rectifiée" && <button type="button" onClick={() => void shareInvoice(selectedInvoice)} disabled={Boolean(sharing)} className="inline-flex min-h-10 items-center gap-2 border border-[#d9e4d7] dark:border-[#31503a] bg-[#f1f6ef] dark:bg-[#1f2c22] px-3 text-xs text-[#304737] dark:text-[#cfe0d2] disabled:cursor-not-allowed disabled:opacity-60">{sharing === selectedInvoice.number ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}{sharing === selectedInvoice.number ? "Génération du PDF…" : "Partager"}</button>}{selectedInvoice.remaining > 0 && !["Annulée", "Rectifiée"].includes(selectedInvoice.status) && <button onClick={() => { setPaymentFor(selectedInvoice); setAmount(String(selectedInvoice.remaining)); }} className="ml-auto min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-3 text-xs font-semibold text-white">Enregistrer un paiement</button>}{!selectedInvoice.correctedByNumber && !["Annulée", "Rectifiée"].includes(selectedInvoice.status) && <button type="button" onClick={() => beginCorrection(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#d9e4d7] dark:border-[#31503a] bg-[#f1f6ef] dark:bg-[#1f2c22] px-3 text-xs font-medium text-[#304737] dark:text-[#cfe0d2]">Rectifier la facture</button>}{canDelete && <button type="button" onClick={() => void deleteInvoice(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#ead6d1] dark:border-[#4a332f] px-3 text-xs font-medium text-[#8a4d43] dark:text-[#e08b7d]"><Trash2 size={14} />Supprimer</button>}</div>
           </>}
         </DialogContent>
