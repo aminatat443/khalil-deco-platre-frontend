@@ -4,7 +4,16 @@ export function OptionalLabel({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
-      <span className="ml-1 font-normal text-[#85877f] dark:text-[#96a094]">(optionnel)</span>
+      <span className="ml-1 font-normal text-[#85877f] dark:text-[#96a094]">(facultatif)</span>
+    </>
+  );
+}
+
+export function RequiredLabel({ children }: { children: ReactNode }) {
+  return (
+    <>
+      {children}
+      <span className="ml-1 text-red-600" aria-hidden="true">*</span>
     </>
   );
 }

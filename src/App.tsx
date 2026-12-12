@@ -51,6 +51,7 @@ const App = () => {
               <Route path="/devis/signature/:number/:token" element={<PublicDocumentSignature kind="quote" />} />
               <Route path="/facture/signature/:number/:token" element={<PublicDocumentSignature kind="invoice" />} />
               <Route path="/contrat/signature/:token" element={<PublicContractSignature />} />
+              <Route path="/document/signature/:token" element={<PublicContractSignature />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -73,7 +73,7 @@ function PdfPage({
   }, [document, onError, pageNumber, width]);
 
   return (
-    <section ref={containerRef} className="min-w-0">
+    <section ref={containerRef} className="min-w-0 shrink-0">
       <p className="mb-2 text-center text-[10px] font-semibold tracking-[0.12em] text-white/75">
         PAGE {pageNumber} / {document.numPages}
       </p>

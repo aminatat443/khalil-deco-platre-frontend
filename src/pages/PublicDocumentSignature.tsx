@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Check, Eraser, LoaderCircle, PenLine } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { api } from "@/lib/api";
+import { RequiredLabel } from "@/components/FormHelpers";
 
 type PublicDocument = {
   kind: "quote" | "invoice";
@@ -136,7 +137,7 @@ export default function PublicDocumentSignature({ kind }: { kind: "quote" | "inv
         </section>}
         {!notice && <section className="space-y-3 border border-[#e2ded5] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
           <div><h2 className="text-sm font-semibold">Votre signature</h2><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">{kind === "quote" ? "La signature vaut acceptation de ce devis." : "La signature consigne la réception de la facture, sans modifier son statut de paiement."}</p></div>
-          <label className="block text-xs font-medium">Nom du signataire<input value={signerName} onChange={(event) => setSignerName(event.target.value)} maxLength={160} className="mt-1.5 h-11 w-full border border-[#dedbd3] bg-white px-3 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" /></label>
+          <label className="block text-xs font-medium"><RequiredLabel>Nom du signataire</RequiredLabel><input required value={signerName} onChange={(event) => setSignerName(event.target.value)} maxLength={160} className="mt-1.5 h-11 w-full border border-[#dedbd3] bg-white px-3 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" /></label>
           <canvas ref={canvasRef} width={900} height={220} aria-label="Zone pour dessiner la signature du client" onPointerDown={startDrawing} onPointerMove={draw} onPointerUp={stopDrawing} onPointerCancel={stopDrawing} className="h-44 w-full touch-none border border-dashed border-[#b9b7ae] bg-[#fffefa]" />
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={clear} disabled={!hasInk || busy} className="inline-flex min-h-10 items-center gap-2 border px-3 text-sm disabled:opacity-50"><Eraser size={15} />Effacer</button>

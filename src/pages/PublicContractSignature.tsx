@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { api } from "@/lib/api";
 
 type PublicContractData = {
+  documentType: "contract" | "payment" | "reception" | "handover" | "special_situation";
   number: string;
   clientName: string;
   companyName: string;
@@ -11,6 +12,14 @@ type PublicContractData = {
   projectAddress: string;
   workDescription: string;
   expiresAt: string;
+};
+
+const documentTypeLabels: Record<PublicContractData["documentType"], string> = {
+  contract: "contrat",
+  payment: "reçu de paiement",
+  reception: "procès-verbal de réception",
+  handover: "document de remise",
+  special_situation: "document de situation particulière",
 };
 
 export default function PublicContractSignature() {
@@ -120,8 +129,8 @@ export default function PublicContractSignature() {
     <div className="mx-auto max-w-5xl space-y-6">
       <header className="border-b border-[#e2ded5] pb-5 dark:border-[#2b342c]">
         <p className="text-xs font-semibold tracking-[0.18em] text-[#8b7654]">KHALIL DÉCO PLÂTRE</p>
-        <h1 className="mt-2 font-heading text-2xl font-semibold sm:text-3xl">Signature du contrat</h1>
-        <p className="mt-2 text-sm text-[#73786f] dark:text-[#aab3a8]">Vérifiez les informations du contrat, puis dessinez votre signature dans l’espace prévu.</p>
+        <h1 className="mt-2 font-heading text-2xl font-semibold sm:text-3xl">Signature du {data ? documentTypeLabels[data.documentType] : "document"}</h1>
+        <p className="mt-2 text-sm text-[#73786f] dark:text-[#aab3a8]">Vérifiez les informations du document, puis dessinez votre signature dans l’espace prévu.</p>
       </header>
 
       {loading && <div className="flex items-center gap-2 py-12 text-sm"><LoaderCircle className="animate-spin" size={18} />Chargement du contrat…</div>}
@@ -137,7 +146,7 @@ export default function PublicContractSignature() {
         </section>
 
         {pdfUrl && <section className="overflow-hidden border border-[#e2ded5] bg-white dark:border-[#2b342c]">
-          <h2 className="border-b px-4 py-3 text-sm font-semibold">Aperçu du contrat</h2>
+          <h2 className="border-b px-4 py-3 text-sm font-semibold">Aperçu du document</h2>
           <iframe title={`Aperçu du contrat ${data.number}`} src={pdfUrl} className="h-[55vh] min-h-80 w-full bg-white" />
         </section>}
 

@@ -66,7 +66,7 @@ import { companyDocumentDetails } from "@/lib/company";
 import { buildDocumentFile, commercialDocumentShareCaption, documentShareCaption, shareFileWithSheet } from "@/lib/share";
 import { whatsappConversationUrl, whatsappRecipient } from "@/lib/phone";
 import NumericInput from "@/components/NumericInput";
-import { OptionalLabel, StickyFormActions } from "@/components/FormHelpers";
+import { OptionalLabel, RequiredLabel, StickyFormActions } from "@/components/FormHelpers";
 import { ShareTray } from "@/components/ShareTray";
 import { openShareTray } from "@/lib/shareTray";
 import { adaptChip, setThemeScope, toggleTheme, useTheme } from "@/lib/theme";
@@ -2947,6 +2947,7 @@ type CommercialDocument = {
   signed_at?: string | null;
   signed_by_name?: string | null;
   signed_client_signature_asset_id?: number | null;
+  signed_company_signature_asset_id?: number | null;
   client_signed_externally_at?: string | null;
   client_signed_externally_signed_at?: string | null;
   client_signed_externally_by_name?: string | null;
@@ -3005,6 +3006,12 @@ type ReceptionItemAssessment = {
   observations: string;
   reservations: string;
 };
+type ReservationDraft = {
+  description: string;
+  correction: string;
+  dueAt: string;
+  followUpAt: string;
+};
 function formatPaymentDate(value?: string) {
   const raw = String(value ?? "").trim();
   if (!raw) return "—";
@@ -3034,14 +3041,14 @@ const commercialDocumentFields: Record<CommercialDocument["document_type"], Comm
     { key: "companySignatory", label: "Nom du signataire entreprise" },
   ],
   handover: [
-    { key: "handoverDate", label: "Date de remise", kind: "date" },
+    { key: "handoverDate", label: "Date de remise", kind: "date", required: true },
     { key: "recipientName", label: "Nom du destinataire" },
     { key: "clientSignatory", label: "Nom du signataire client" },
     { key: "companySignatory", label: "Nom du signataire entreprise" },
   ],
   special_situation: [
-    { key: "observedAt", label: "Date du constat", kind: "date" },
-    { key: "situation", label: "Situation constatée", kind: "textarea" },
+    { key: "observedAt", label: "Date du constat", kind: "date", required: true },
+    { key: "situation", label: "Situation constatée", kind: "textarea", required: true },
     { key: "participants", label: "Personnes présentes", kind: "textarea" },
     { key: "actions", label: "Actions / suites convenues", kind: "textarea" },
     { key: "clientSignatory", label: "Nom du signataire client" },
@@ -3124,7 +3131,7 @@ function CommercialDetailsFields({
         </div>;
       }
       return <label key={field.key} className={`block text-sm ${field.kind === "textarea" ? "sm:col-span-2" : ""}`}>
-        {field.required ? <>{field.label}<span className="ml-1 text-red-600" aria-hidden="true">*</span></> : <OptionalLabel>{field.label}</OptionalLabel>}
+        {field.required ? <RequiredLabel>{field.label}</RequiredLabel> : <OptionalLabel>{field.label}</OptionalLabel>}
         {field.kind === "textarea"
           ? <textarea required={field.required} aria-required={field.required} value={String(details[field.key] ?? "")} onChange={(event) => onChange(field.key, event.target.value)} className="mt-1.5 min-h-24 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#a97850] focus:ring-2 focus:ring-[#a97850]/15 dark:border-[#333d34] dark:bg-[#1b221c]" />
           : field.kind === "number"
@@ -3238,8 +3245,8 @@ function ReceptionItemsEditor({
             </div>
             {readOnly
               ? <span className="shrink-0 border px-2 py-1 text-xs">{receptionItemStatusLabels[assessment.status]}</span>
-              : <label className="min-w-40 text-xs font-medium">État
-                <SearchableSelect value={assessment.status} onChange={(event) => update(key, "status", event.target.value)} className="mt-1 min-h-9 w-full border border-[#dedbd3] bg-white px-2 text-xs dark:border-[#333d34] dark:bg-[#1b221c]">
+              : <label className="min-w-40 text-xs font-medium"><RequiredLabel>État</RequiredLabel>
+                <SearchableSelect required aria-required="true" value={assessment.status} onChange={(event) => update(key, "status", event.target.value)} className="mt-1 min-h-9 w-full border border-[#dedbd3] bg-white px-2 text-xs dark:border-[#333d34] dark:bg-[#1b221c]">
                   {Object.entries(receptionItemStatusLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
                 </SearchableSelect>
               </label>}
@@ -3278,7 +3285,7 @@ function QuoteItemsSelector({
   const selected = new Set(selectedKeys);
   if (!rows.length) return <p className="border border-dashed p-4 text-sm text-[#73786f]">Aucune pièce ou prestation détaillée dans le devis accepté.</p>;
   return <section className="space-y-2">
-    <div><h3 className="text-sm font-semibold">Pièces ou prestations concernées</h3><p className="mt-1 text-xs text-[#73786f]">Sélectionnez les lignes du devis accepté (et de son contrat associé).</p></div>
+    <div><h3 className="text-sm font-semibold"><OptionalLabel>Pièces ou prestations concernées</OptionalLabel></h3><p className="mt-1 text-xs text-[#73786f]">Sélectionnez les lignes du devis accepté (et de son contrat associé).</p></div>
     <div className="max-h-64 space-y-1 overflow-y-auto border border-[#e8e5de] bg-white p-2 dark:border-[#2b342c] dark:bg-[#1b221c]">
       {rows.map((item, index) => {
         const key = quoteLineItemKey(item, index);
@@ -3306,13 +3313,13 @@ function HandoverItemsEditor({
     <div className="space-y-3">
       {items.map((item, index) => <article key={index} className="space-y-3 border border-[#e8e5de] bg-white p-3 dark:border-[#2b342c] dark:bg-[#1b221c]">
         <div className="flex items-start gap-2">
-          <label className="min-w-0 flex-1 text-xs font-medium">Désignation
+          <label className="min-w-0 flex-1 text-xs font-medium"><RequiredLabel>Désignation</RequiredLabel>
             <input required value={item.label} onChange={(event) => update(index, { label: event.target.value })} placeholder="Ex. Clés du chantier" className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
           </label>
           <button type="button" aria-label={`Supprimer l’élément ${index + 1}`} onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))} className="mt-5 grid size-10 shrink-0 place-items-center border border-[#dedbd3] text-[#73786f] hover:text-red-700 dark:border-[#333d34]"><Trash2 size={15} /></button>
         </div>
         <div className="grid gap-3 sm:grid-cols-[minmax(7rem,0.35fr)_1fr]">
-          <label className="text-xs font-medium">Quantité
+          <label className="text-xs font-medium"><RequiredLabel>Quantité</RequiredLabel>
             <NumericInput required min="1" step="1" value={item.quantity} onChange={(event) => update(index, { quantity: event.target.value })} className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
           </label>
           <label className="text-xs font-medium"><OptionalLabel>Observations</OptionalLabel>
@@ -3344,14 +3351,17 @@ function SignatureCapture({
   signerName,
   signature,
   onChange,
+  onConfirm,
 }: {
   signerName: string;
   signature: string;
   onChange: (value: string) => void;
+  onConfirm?: (value: string) => void | Promise<void>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const [draftImage, setDraftImage] = useState("");
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => {
     if (signature) setDraftImage("");
   }, [signature]);
@@ -3405,13 +3415,24 @@ function SignatureCapture({
     setDraftImage("");
     onChange("");
   };
-  const confirmSignature = () => {
-    if (draftImage) onChange(draftImage);
+  const confirmSignature = async () => {
+    const confirmedImage = draftImage || (onConfirm ? signature : "");
+    if (!confirmedImage || confirming) return;
+    if (!onConfirm) {
+      onChange(confirmedImage);
+      return;
+    }
+    setConfirming(true);
+    try {
+      await onConfirm(confirmedImage);
+    } finally {
+      setConfirming(false);
+    }
   };
   return <section className="space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><h3 className="text-sm font-semibold">Signature du représentant de l’entreprise</h3><p className="mt-1 text-xs text-[#73786f]">{signerName || "Nom du signataire non renseigné"} · à dessiner au doigt, à la souris ou au stylet</p></div>
-      <span className={`border px-2 py-1 text-xs ${signature ? "border-[#c6d1c7] text-[#293b32]" : "border-[#dedbd3] text-[#73786f]"}`}>{signature ? "Confirmée sur cet appareil" : "À confirmer"}</span>
+      <span className={`border px-2 py-1 text-xs ${signature ? "border-[#c6d1c7] text-[#293b32]" : "border-[#dedbd3] text-[#73786f]"}`}>{signature ? onConfirm ? "Prête à confirmer" : "Confirmée sur cet appareil" : "À confirmer"}</span>
     </div>
     <canvas
       ref={canvasRef}
@@ -3434,7 +3455,7 @@ function SignatureCapture({
     </div>}
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={clear} className="min-h-10 border px-3 text-xs">Effacer / recommencer</button>
-      <button type="button" disabled={!draftImage} onClick={confirmSignature} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50">Confirmer cette signature</button>
+      <button type="button" disabled={confirming || (!draftImage && !(onConfirm && signature))} onClick={() => void confirmSignature()} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50">{confirming ? "Enregistrement…" : onConfirm && signature && !draftImage ? "Confirmer la signature configurée" : "Confirmer cette signature"}</button>
     </div>
     <p className="text-[11px] leading-relaxed text-[#73786f]">La signature dessinée ou configurée est conservée comme preuve visuelle; elle ne vérifie pas l’identité du signataire.</p>
   </section>;
@@ -3479,6 +3500,8 @@ function DocumentSignatureControls({
   const [outsideCompanyName, setOutsideCompanyName] = useState(signerName);
   const [outsideClientName, setOutsideClientName] = useState(clientSignerName);
   const [outsideSignedDate, setOutsideSignedDate] = useState("");
+  const [companySignatureMode, setCompanySignatureMode] = useState<"in_app" | "outside_app">("outside_app");
+  const [clientSignatureMode, setClientSignatureMode] = useState<"link" | "outside_app">("outside_app");
   const [companyImage, setCompanyImage] = useState("");
   const [clientImage, setClientImage] = useState("");
   const [signingLink, setSigningLink] = useState<{ url: string; expiresAt: string } | null>(null);
@@ -3493,7 +3516,6 @@ function DocumentSignatureControls({
     (kind === "invoice" || item.quote_version === clientVersion));
   const companyRecordId = companyRecord?.id;
   const clientRecordId = clientRecord?.id;
-  const clientSigned = Boolean(clientRecord);
 
   useEffect(() => {
     let disposed = false;
@@ -3505,6 +3527,8 @@ function DocumentSignatureControls({
     setOutsideSignedDate("");
     setOutsideCompanyName(signerName);
     setOutsideClientName(clientSignerName);
+    setCompanySignatureMode("outside_app");
+    setClientSignatureMode("outside_app");
     const fetchImage = async (role: "company" | "client") => {
       try {
         const result = await api<{ image: string }>(`/admin/${apiPrefix}/${documentId}/signatures/${role}/image`);
@@ -3540,10 +3564,10 @@ function DocumentSignatureControls({
     };
   }, [apiPrefix, companyRecordId, configuredFilename, documentId, clientRecordId, signerName, clientSignerName]);
 
-  const saveCompanySignature = () => run(async () => {
+  const saveCompanySignature = (signature: string) => run(async () => {
     await api(`/admin/${apiPrefix}/${documentId}/signatures/company`, {
       method: "POST",
-      body: JSON.stringify({ signature: signatureDraft, signerName }),
+      body: JSON.stringify({ signature, signerName }),
     });
     setSignatureDraft("");
     await onUpdated();
@@ -3585,32 +3609,32 @@ function DocumentSignatureControls({
   };
 
   return <section className="mx-5 space-y-4 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4 sm:mx-7">
-    <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">Par défaut, les signatures sont consignées comme effectuées hors application. La signature dessinée et le lien en ligne restent facultatifs.</p></div>
+    <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">Choisissez un mode de signature pour chaque partie. Une date hors application n’est ajoutée que si elle est renseignée.</p></div>
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">Signature de l’entreprise</p>
         {companyImage
           ? <img src={companyImage} alt="Signature de l’entreprise appliquée au document" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />
           : <p className="text-xs text-[#73786f]">{companyRecord?.signature_method === "outside_app" ? `Signature hors application${companyRecord.signed_at ? ` datée du ${new Date(companyRecord.signed_at).toLocaleString("fr-FR")}` : ""}, consignée le ${new Date(companyRecord.recorded_at).toLocaleString("fr-FR")}. Aucune image n’est stockée.` : "Aucune signature configurée."}</p>}
-        {canManage && canRecordCompanyExternal && !companyRecord && <div className="space-y-2 border-t border-[#efede7] pt-2">
-          <label className="block text-xs">Nom du représentant
-            <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-          </label>
-          <label className="block text-xs">Date de signature (facultative)
-            <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-          </label>
-          <button type="button" onClick={() => recordExternalSignature("company", outsideCompanyName.trim())} disabled={outsideCompanyName.trim().length < 2} className="min-h-9 bg-[#293b32] px-3 text-xs font-medium text-white disabled:opacity-50">Enregistrer signature entreprise</button>
-        </div>}
-        {canManage && !locked && <details className="border-t border-[#efede7] pt-2">
-          <summary className="cursor-pointer text-xs text-[#73786f]">Signature dessinée dans l’application (facultatif)</summary>
-          <div className="mt-2 space-y-2">
-            <SignatureCapture signerName={signerName} signature={signatureDraft} onChange={setSignatureDraft} />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void saveCompanySignature()} disabled={!signatureDraft} className="min-h-9 border px-3 text-xs disabled:opacity-50">Enregistrer la signature dessinée</button>
-              {companyRecord && <button type="button" onClick={() => void restoreConfiguredSignature()} className="min-h-9 border px-3 text-xs">Utiliser la signature configurée</button>}
+        {companyRecord && canManage && !locked && <button type="button" onClick={() => void restoreConfiguredSignature()} className="min-h-9 border px-3 text-xs">Utiliser la signature configurée</button>}
+        {canManage && !locked && !companyRecord && <>
+          <fieldset className="grid gap-2 border-t border-[#efede7] pt-2 sm:grid-cols-2">
+            <legend className="mb-1 text-xs text-[#73786f]"><OptionalLabel>Mode de signature</OptionalLabel></legend>
+            <label className={`flex min-h-9 items-center gap-2 border px-2 text-xs ${!canRecordCompanyExternal ? "opacity-50" : ""}`}><input type="radio" name={`quote-company-signature-${documentId}`} checked={companySignatureMode === "outside_app"} disabled={!canRecordCompanyExternal} onChange={() => setCompanySignatureMode("outside_app")} />Hors application</label>
+            <label className="flex min-h-9 items-center gap-2 border px-2 text-xs"><input type="radio" name={`quote-company-signature-${documentId}`} checked={companySignatureMode === "in_app"} onChange={() => setCompanySignatureMode("in_app")} />Dans l’application</label>
+          </fieldset>
+          {companySignatureMode === "outside_app"
+            ? canRecordCompanyExternal && <div className="space-y-2">
+              <label className="block text-xs"><RequiredLabel>Nom du représentant</RequiredLabel>
+                <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
+              </label>
+              <label className="block text-xs"><OptionalLabel>Date de signature</OptionalLabel>
+                <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
+              </label>
+              <button type="button" onClick={() => recordExternalSignature("company", outsideCompanyName.trim())} disabled={outsideCompanyName.trim().length < 2} className="min-h-9 bg-[#293b32] px-3 text-xs font-medium text-white disabled:opacity-50">Enregistrer signature entreprise</button>
             </div>
-          </div>
-        </details>}
+            : <SignatureCapture signerName={signerName} signature={signatureDraft} onChange={setSignatureDraft} onConfirm={(signature) => saveCompanySignature(signature)} />}
+        </>}
         {locked && <p className="text-xs text-[#73786f]">La version signée est verrouillée.</p>}
       </div>
       <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
@@ -3618,26 +3642,31 @@ function DocumentSignatureControls({
         {clientRecord
           ? <div className="space-y-2 text-xs"><p>{clientRecord.signature_method === "outside_app" ? "Signé hors application par" : "Signé par"} <strong>{clientRecord.signer_name}</strong>{clientRecord.signature_method === "outside_app" ? `${clientRecord.signed_at ? ` · date déclarée le ${new Date(clientRecord.signed_at).toLocaleString("fr-FR")}` : ""} · consigné le ${new Date(clientRecord.recorded_at).toLocaleString("fr-FR")}` : ` · ${new Date(clientRecord.signed_at || clientRecord.recorded_at).toLocaleString("fr-FR")}`}</p>{clientImage && <img src={clientImage} alt="Signature enregistrée du client" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />}{kind === "invoice" && <p className="text-[#73786f]">La signature confirme la réception et ne modifie pas le paiement.</p>}</div>
           : <p className="text-xs text-[#73786f]">Aucune signature client enregistrée.</p>}
-        {canManage && canRecordClientExternal && !clientRecord && <div className="space-y-2 border-t border-[#efede7] pt-2">
-          <label className="block text-xs">Nom du client
-            <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-          </label>
-          <label className="block text-xs">Date de signature (facultative)
-            <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-          </label>
-          <button type="button" onClick={() => recordExternalSignature("client", outsideClientName.trim())} disabled={outsideClientName.trim().length < 2} className="min-h-9 bg-[#293b32] px-3 text-xs font-medium text-white disabled:opacity-50">Enregistrer signature client</button>
-        </div>}
-        {canManage && canCreateLink && !clientSigned && <details className="border-t border-[#efede7] pt-2">
-          <summary className="cursor-pointer text-xs text-[#73786f]">Lien de signature en ligne (facultatif)</summary>
-          <div className="mt-2 space-y-2">
-            <button type="button" onClick={() => void createSigningLink()} disabled={linkBusy} className="inline-flex min-h-9 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Link2 size={14} />{linkBusy ? "Création…" : "Créer / régénérer le lien"}</button>
-            {signingLink && <>
-              <p className="text-xs">Lien valable jusqu’au {new Date(signingLink.expiresAt).toLocaleString("fr-FR")}.</p>
-              <div className="flex min-w-0 gap-2"><input readOnly value={signingLink.url} className="h-9 min-w-0 flex-1 border border-[#dedbd3] bg-white px-2 text-xs dark:border-[#333d34] dark:bg-[#171d18]" /><button type="button" onClick={copySigningLink} aria-label="Copier le lien de signature" className="inline-flex min-h-9 shrink-0 items-center gap-1 border px-2 text-xs"><Copy size={13} />Copier</button></div>
-              <p className="text-[11px] text-[#73786f]">Le lien expire après signature ou au bout de sept jours.</p>
-            </>}
-          </div>
-        </details>}
+        {canManage && !clientRecord && <>
+          <fieldset className="grid gap-2 border-t border-[#efede7] pt-2 sm:grid-cols-2">
+            <legend className="mb-1 text-xs text-[#73786f]"><OptionalLabel>Mode de signature du client</OptionalLabel></legend>
+            <label className={`flex min-h-9 items-center gap-2 border px-2 text-xs ${!canRecordClientExternal ? "opacity-50" : ""}`}><input type="radio" name={`quote-client-signature-${documentId}`} checked={clientSignatureMode === "outside_app"} disabled={!canRecordClientExternal} onChange={() => setClientSignatureMode("outside_app")} />Hors application</label>
+            <label className={`flex min-h-9 items-center gap-2 border px-2 text-xs ${!canCreateLink ? "opacity-50" : ""}`}><input type="radio" name={`quote-client-signature-${documentId}`} checked={clientSignatureMode === "link"} disabled={!canCreateLink} onChange={() => setClientSignatureMode("link")} />Lien en ligne</label>
+          </fieldset>
+          {clientSignatureMode === "outside_app"
+            ? canRecordClientExternal && <div className="space-y-2">
+              <label className="block text-xs"><RequiredLabel>Nom du client</RequiredLabel>
+                <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
+              </label>
+              <label className="block text-xs"><OptionalLabel>Date de signature</OptionalLabel>
+                <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
+              </label>
+              <button type="button" onClick={() => recordExternalSignature("client", outsideClientName.trim())} disabled={outsideClientName.trim().length < 2} className="min-h-9 bg-[#293b32] px-3 text-xs font-medium text-white disabled:opacity-50">Enregistrer signature client</button>
+            </div>
+            : canCreateLink && <div className="space-y-2">
+              <button type="button" onClick={() => void createSigningLink()} disabled={linkBusy} className="inline-flex min-h-9 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Link2 size={14} />{linkBusy ? "Création…" : "Créer / régénérer le lien"}</button>
+              {signingLink && <>
+                <p className="text-xs">Lien valable jusqu’au {new Date(signingLink.expiresAt).toLocaleString("fr-FR")}.</p>
+                <div className="flex min-w-0 gap-2"><input readOnly value={signingLink.url} className="h-9 min-w-0 flex-1 border border-[#dedbd3] bg-white px-2 text-xs dark:border-[#333d34] dark:bg-[#171d18]" /><button type="button" onClick={copySigningLink} aria-label="Copier le lien de signature" className="inline-flex min-h-9 shrink-0 items-center gap-1 border px-2 text-xs"><Copy size={13} />Copier</button></div>
+                <p className="text-[11px] text-[#73786f]">Le lien expire après signature ou au bout de sept jours.</p>
+              </>}
+            </div>}
+        </>}
       </div>
     </div>
   </section>;
@@ -3664,11 +3693,14 @@ function CommercialDocuments({ run }: {
   const [outsideClientName, setOutsideClientName] = useState("");
   const [outsideCompanyName, setOutsideCompanyName] = useState("");
   const [outsideSignedDate, setOutsideSignedDate] = useState("");
+  const [companySignatureMode, setCompanySignatureMode] = useState<"in_app" | "outside_app">("outside_app");
+  const [clientSignatureMode, setClientSignatureMode] = useState<"link" | "outside_app">("outside_app");
   const [editingDraft, setEditingDraft] = useState(false);
   const [type, setType] = useState<CommercialDocument["document_type"]>("contract");
   const [quoteId, setQuoteId] = useState("");
   const [paymentId, setPaymentId] = useState("");
   const [reservations, setReservations] = useState("");
+  const [reservationDrafts, setReservationDrafts] = useState<ReservationDraft[]>([]);
   const [notes, setNotes] = useState("");
   const [receptionItems, setReceptionItems] = useState<ReceptionItemAssessment[]>([]);
   const [affectedItems, setAffectedItems] = useState<string[]>([]);
@@ -3694,8 +3726,18 @@ function CommercialDocuments({ run }: {
   const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string } | null>(null);
   const [sharingDocument, setSharingDocument] = useState("");
   const [clientSignaturePreview, setClientSignaturePreview] = useState("");
-  const clientSignatureImagePath = selected?.document_type === "contract" && selected.signed_client_signature_asset_id
+  const [companySignaturePreview, setCompanySignaturePreview] = useState("");
+  const clientSignatureImagePath = selected && (
+    selected.signatureRecords?.some((signature) => signature.role === "client" && Boolean(signature.signature_asset_id)) ||
+    selected.signed_client_signature_asset_id
+  )
     ? `/admin/commercial-documents/${selected.id}/signatures/client/image`
+    : "";
+  const companySignatureImagePath = selected && (
+    selected.signatureRecords?.some((signature) => signature.role === "company" && Boolean(signature.signature_asset_id)) ||
+    selected.signed_company_signature_asset_id
+  )
+    ? `/admin/commercial-documents/${selected.id}/signatures/company/image`
     : "";
   const refresh = useCallback(async () => {
     const [documents, options] = await Promise.all([
@@ -3726,6 +3768,8 @@ function CommercialDocuments({ run }: {
     setSigningLink(null);
     setEditingDraft(false);
     setOutsideSignedDate("");
+    setCompanySignatureMode("outside_app");
+    setClientSignatureMode("outside_app");
   }, [selected?.id]);
   const hasCompanySignature = Boolean(selected?.signatureRecords?.some((signature) => signature.role === "company"));
   const canRecordCompanySignature = Boolean(selected && !selected.archived_at && !hasCompanySignature &&
@@ -3758,6 +3802,26 @@ function CommercialDocuments({ run }: {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [clientSignatureImagePath]);
+  useEffect(() => {
+    let disposed = false;
+    let objectUrl = "";
+    setCompanySignaturePreview("");
+    if (!companySignatureImagePath) return;
+    void api<Blob>(companySignatureImagePath)
+      .then((image) => {
+        objectUrl = URL.createObjectURL(image);
+        if (disposed) {
+          URL.revokeObjectURL(objectUrl);
+          return;
+        }
+        setCompanySignaturePreview(objectUrl);
+      })
+      .catch((reason: unknown) => toast.error(reason instanceof Error ? reason.message : "Impossible de charger la signature de l’entreprise."));
+    return () => {
+      disposed = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [companySignatureImagePath]);
 
   const visible = items.filter((item) => {
     const text = `${item.number} ${item.quoteNumber} ${item.customer.name}`.toLowerCase();
@@ -3783,20 +3847,51 @@ function CommercialDocuments({ run }: {
   const amountPaidForQuote = (id: string | number) => payments
     .filter((payment) => payment.quoteId === Number(id))
     .reduce((total, payment) => total + Number(payment.amount || 0), 0);
+  const reservationSummary = (drafts: ReservationDraft[]) => drafts.length
+    ? drafts.map((draft) => [
+      draft.description,
+      draft.dueAt && `Échéance : ${formatPaymentDate(draft.dueAt)}`,
+      draft.followUpAt && `Suivi : ${formatPaymentDate(draft.followUpAt)}`,
+    ].filter(Boolean).join(" · ")).join("\n")
+    : "Aucune réserve";
+  const addDraftReservation = () => {
+    const description = reservationDescription.trim();
+    if (description.length < 2) return;
+    const next = [...reservationDrafts, {
+      description,
+      correction: "",
+      dueAt: reservationDueAt,
+      followUpAt: reservationFollowUpAt,
+    }];
+    setReservationDrafts(next);
+    setReservations(reservationSummary(next));
+    setReservationDescription("");
+    setReservationDueAt("");
+    setReservationFollowUpAt("");
+  };
+  const removeDraftReservation = (index: number) => {
+    const next = reservationDrafts.filter((_, currentIndex) => currentIndex !== index);
+    setReservationDrafts(next);
+    setReservations(reservationSummary(next));
+  };
   const validDetails = type === "contract"
     ? Boolean(String(details.startDate || "").trim() && String(details.duration || "").trim() &&
       String(details.clientSignatory || "").trim() && String(details.companySignatory || "").trim() &&
       Number(details.depositAmount || 0) <= (selectedQuote?.totals.total || 0))
     : type === "payment" ? String(details.reason || "").trim().length >= 2
-      : type === "handover" ? getHandoverItems(details).length > 0 && getHandoverItems(details).every((item) => item.label.trim() && item.quantity.trim()) && String(details.recipientName || "").trim().length >= 2
-        : type === "special_situation" ? String(details.situation || "").trim().length >= 3 : true;
+      : type === "handover" ? String(details.handoverDate || "").trim().length > 0 && getHandoverItems(details).length > 0 && getHandoverItems(details).every((item) => item.label.trim() && item.quantity.trim()) && String(details.recipientName || "").trim().length >= 2
+        : type === "special_situation" ? String(details.observedAt || "").trim().length > 0 && String(details.situation || "").trim().length >= 3 : true;
   const openCreate = () => {
     setType("contract");
     setDetails(emptyCommercialDocumentDetails("contract"));
     setQuoteId("");
     setPaymentId("");
     setReservations("");
+    setReservationDrafts([]);
     setNotes("");
+    setReservationDescription("");
+    setReservationDueAt("");
+    setReservationFollowUpAt("");
     setReceptionItems([]);
     setAffectedItems([]);
     setCreateStep(0);
@@ -3804,7 +3899,13 @@ function CommercialDocuments({ run }: {
   };
   const canCreateDocument = Boolean(selectedQuote && validDetails &&
     (type !== "payment" || paymentId) &&
-    (type !== "reception" || (reservations.trim() && receptionItems.length === (selectedQuote.items.length || 0))));
+    (type !== "reception" || (
+      reservations.trim() &&
+      receptionItems.length === (selectedQuote.items.length || 0) &&
+      !reservationDescription.trim() &&
+      !reservationDueAt &&
+      !reservationFollowUpAt
+    )));
   const canAdvanceCreate = createStep === 0 && canCreateDocument;
   const create = async () => {
     if (!selectedQuote) return;
@@ -3816,6 +3917,7 @@ function CommercialDocuments({ run }: {
           quoteId: selectedQuote.id,
           paymentId: type === "payment" ? Number(paymentId) : undefined,
           reservations: type === "reception" ? reservations : "",
+          reservationItems: type === "reception" ? reservationDrafts : undefined,
           notes,
           details,
           receptionItems: type === "reception" ? receptionItems : undefined,
@@ -3876,19 +3978,11 @@ function CommercialDocuments({ run }: {
       await refreshSelected(current.id);
     }, "Contrat préparé pour signature.");
   };
-  const recordCompanySignature = async (item: CommercialDocument) => {
-    const signature = companySignature || configuredCompanySignature;
+  const recordCompanySignature = async (item: CommercialDocument, signature: string) => {
     if (!signature) {
       toast.error("Dessinez ou configurez une signature avant de signer le document.");
       return;
     }
-    if (!(await confirm({
-      title: `Signer ${item.document_type === "contract" ? "le contrat" : "le document"} ?`,
-      message: signature === configuredCompanySignature && configuredCompanySignature
-        ? "La signature configurée de l’entreprise sera enregistrée sur ce document."
-        : "La signature dessinée sera enregistrée sur ce document.",
-      confirmLabel: "Signer le document",
-    }))) return;
     await run(async () => {
       await api(`/admin/commercial-documents/${item.id}/record-signature`, {
         method: "POST",
@@ -3997,6 +4091,7 @@ function CommercialDocuments({ run }: {
         body: JSON.stringify({ description: description.trim(), correction: "", dueAt: reservationDueAt, followUpAt: reservationFollowUpAt }),
       });
       await refreshSelected(item.id);
+      setReservationDescription("");
       setReservationDueAt("");
       setReservationFollowUpAt("");
     }, "Réserve ajoutée.");
@@ -4140,7 +4235,6 @@ function CommercialDocuments({ run }: {
           </>}
       </>}
       {selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.archived_at && <>
-        {!selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <button disabled={signingLinkBusy} onClick={() => void createClientSigningLink(selected)} className="min-h-10 border border-[#c6d1c7] px-3 text-xs">{signingLinkBusy ? "Création…" : "Lien client (facultatif)"}</button>}
         {selected.signatureRecords?.some((signature) => signature.role === "company") && (selected.signatureRecords?.some((signature) => signature.role === "client") || Boolean(selected.client_signed_externally_at)) && <button onClick={() => void finalizeContract(selected)} className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white">Finaliser et archiver</button>}
         <button onClick={() => void openDocument(selected)} className="min-h-10 border px-3 text-xs">Actualiser</button>
       </>}
@@ -4225,11 +4319,15 @@ function CommercialDocuments({ run }: {
           </button>)}
         </div>
         {createStep === 0 && <div className="space-y-4">
-          <label className="block text-sm font-medium">Type de document
+          <label className="block text-sm font-medium"><RequiredLabel>Type de document</RequiredLabel>
             <select value={type} onChange={(event) => {
               const next = event.target.value as CommercialDocument["document_type"];
               setType(next);
               setReservations(next === "reception" ? "Aucune réserve" : "");
+              setReservationDrafts([]);
+              setReservationDescription("");
+              setReservationDueAt("");
+              setReservationFollowUpAt("");
               const nextDetails = emptyCommercialDocumentDetails(next);
               if (selectedQuote) nextDetails.clientSignatory = selectedQuote.customer.name;
               if (next === "contract" && quoteId) nextDetails.depositAmount = amountPaidForQuote(quoteId);
@@ -4239,7 +4337,7 @@ function CommercialDocuments({ run }: {
               setAffectedItems([]);
             }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
           </label>
-          {type !== "payment" && <label className="block text-sm font-medium">Devis accepté
+          {type !== "payment" && <label className="block text-sm font-medium"><RequiredLabel>Devis accepté</RequiredLabel>
             <SearchableSelect value={quoteId} onChange={(event) => {
               const nextId = event.target.value;
               setQuoteId(nextId);
@@ -4256,7 +4354,7 @@ function CommercialDocuments({ run }: {
               <option value="">Choisir un devis accepté</option>{quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {quote.project.location} · {formatCurrency(quote.totals.total)}</option>)}
             </SearchableSelect>
           </label>}
-          {type === "payment" && <label className="block text-sm font-medium">Paiement enregistré sans reçu
+          {type === "payment" && <label className="block text-sm font-medium"><RequiredLabel>Paiement enregistré sans reçu</RequiredLabel>
               <SearchableSelect value={paymentId} onChange={(event) => {
                 const nextId = event.target.value;
                 const payment = payments.find((item) => String(item.id) === nextId);
@@ -4276,9 +4374,35 @@ function CommercialDocuments({ run }: {
           {selectedQuote ? <div className="space-y-4 border-t border-[#e8e5de] pt-4 dark:border-[#2b342c]">
           {type === "reception" && <ReceptionItemsEditor quote={selectedQuote} assessments={receptionItems} onChange={setReceptionItems} />}
           {type === "special_situation" && <QuoteItemsSelector quote={selectedQuote} selectedKeys={affectedItems} onChange={setAffectedItems} />}
-          {type === "reception" && <label className="block text-sm font-medium">Réserves
-            <textarea required value={reservations} onChange={(event) => setReservations(event.target.value)} className="mt-1.5 min-h-24 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
-          </label>}
+          {type === "reception" && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
+            <div>
+              <h3 className="text-sm font-semibold">Réserves</h3>
+              <p className="mt-1 text-xs text-[#73786f]">Ajoutez chaque réserve avec son échéance et sa date de suivi dès la création.</p>
+            </div>
+            <label className="block text-xs"><RequiredLabel>Description de la réserve</RequiredLabel>
+              <textarea value={reservationDescription} onChange={(event) => setReservationDescription(event.target.value)} className="mt-1 min-h-16 w-full border border-[#dedbd3] bg-white px-3 py-2 text-sm dark:border-[#333d34] dark:bg-[#171d18]" />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs"><OptionalLabel>Échéance</OptionalLabel>
+                <input type="date" value={reservationDueAt} onChange={(event) => setReservationDueAt(event.target.value)} className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 py-2 dark:border-[#333d34] dark:bg-[#171d18]" />
+              </label>
+              <label className="block text-xs"><OptionalLabel>Suivi</OptionalLabel>
+                <input type="date" value={reservationFollowUpAt} onChange={(event) => setReservationFollowUpAt(event.target.value)} className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 py-2 dark:border-[#333d34] dark:bg-[#171d18]" />
+              </label>
+            </div>
+            <button type="button" disabled={reservationDescription.trim().length < 2} onClick={addDraftReservation} className="min-h-10 border border-[#c6d1c7] px-3 text-sm disabled:opacity-50">Ajouter cette réserve</button>
+            {reservationDrafts.length
+              ? <div className="space-y-2 border-t pt-3">
+                {reservationDrafts.map((reservation, index) => <div key={`${reservation.description}-${index}`} className="flex items-start justify-between gap-3 border bg-[#fbfaf7] p-3 text-xs dark:bg-[#171d18]">
+                  <div className="min-w-0"><p className="font-semibold">{reservation.description}</p><p className="mt-1 text-[#73786f]">{[
+                    reservation.dueAt && `Échéance : ${formatPaymentDate(reservation.dueAt)}`,
+                    reservation.followUpAt && `Suivi : ${formatPaymentDate(reservation.followUpAt)}`,
+                  ].filter(Boolean).join(" · ") || "Aucune date définie"}</p></div>
+                  <button type="button" onClick={() => removeDraftReservation(index)} className="shrink-0 border px-2 py-1">Retirer</button>
+                </div>)}
+              </div>
+              : <p className="text-xs text-[#73786f]">Aucune réserve ajoutée. Le document indiquera « Aucune réserve ».</p>}
+          </section>}
           {type === "handover" && <HandoverItemsEditor details={details} onChange={(items) => setDetails((current) => ({
             ...current,
             handoverItems: items,
@@ -4287,7 +4411,7 @@ function CommercialDocuments({ run }: {
           {type === "contract" && selectedQuote && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#e8e5de] bg-white px-4 py-3 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]"><span>Solde prévisionnel</span><strong>{formatCurrency(Math.max(0, selectedQuote.totals.total - Number(details.depositAmount || 0)))}</strong></div>}
           <CommercialDetailsFields type={type} details={details} onChange={(key, value) => setDetails((current) => ({ ...current, [key]: value }))} />
           {type === "contract" && selectedQuote && <p className="-mt-2 text-xs text-[#73786f]">Acompte prérempli avec les paiements déjà enregistrés sur les factures de ce devis : {formatCurrency(amountPaidForQuote(selectedQuote.id))}.</p>}
-          <label className="block text-sm font-medium">Observations complémentaires
+          <label className="block text-sm font-medium"><OptionalLabel>Observations complémentaires</OptionalLabel>
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1.5 min-h-20 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]" />
           </label>
           </div> : <p className="border border-dashed border-[#dedbd3] p-4 text-sm text-[#73786f] dark:border-[#333d34]">Choisissez un devis accepté ou un paiement pour afficher les informations à compléter.</p>}
@@ -4301,6 +4425,7 @@ function CommercialDocuments({ run }: {
               <div><dt className="text-xs text-[#85877f]">Chantier</dt><dd className="mt-1 font-medium">{selectedQuote?.project.location || "—"}</dd></div>
               <div><dt className="text-xs text-[#85877f]">Montant convenu</dt><dd className="mt-1 font-medium">{selectedQuote ? formatCurrency(selectedQuote.totals.total) : "—"}</dd></div>
               {type === "reception" && <div><dt className="text-xs text-[#85877f]">Prestations évaluées</dt><dd className="mt-1 font-medium">{receptionItems.filter((item) => item.status !== "to_inspect").length} / {receptionItems.length}</dd></div>}
+              {type === "reception" && <div><dt className="text-xs text-[#85877f]">Réserves</dt><dd className="mt-1 font-medium">{reservationDrafts.length ? `${reservationDrafts.length} ajoutée${reservationDrafts.length > 1 ? "s" : ""}` : "Aucune réserve"}</dd></div>}
               {type === "special_situation" && <div><dt className="text-xs text-[#85877f]">Lignes sélectionnées</dt><dd className="mt-1 font-medium">{affectedItems.length}</dd></div>}
               {type === "payment" && <div><dt className="text-xs text-[#85877f]">Paiement source</dt><dd className="mt-1 font-medium">{payments.find((payment) => String(payment.id) === paymentId)?.amount ? formatCurrency(payments.find((payment) => String(payment.id) === paymentId)!.amount) : "—"}</dd></div>}
               {type === "contract" && <div><dt className="text-xs text-[#85877f]">Acompte / solde</dt><dd className="mt-1 font-medium">{formatCurrency(Number(details.depositAmount || 0))} / {formatCurrency(Math.max(0, (selectedQuote?.totals.total || 0) - Number(details.depositAmount || 0)))}</dd></div>}
@@ -4347,6 +4472,10 @@ function CommercialDocuments({ run }: {
               {signature.recorded_by_name ? ` par ${signature.recorded_by_name}` : ""}
               {signature.signature_method === "outside_app" ? " · aucune image stockée" : ""}
             </p>)}
+            {(companySignaturePreview || clientSignaturePreview) && <div className="flex flex-wrap gap-3">
+              {companySignaturePreview && <img src={companySignaturePreview} alt="Signature enregistrée de l’entreprise" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />}
+              {clientSignaturePreview && <img src={clientSignaturePreview} alt="Signature enregistrée du client" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />}
+            </div>}
             {selected.client_signed_externally_at && !selected.signatureRecords?.some((signature) => signature.role === "client") && <p><b>Client :</b> signature hors application{selected.client_signed_externally_signed_at ? ` datée du ${new Date(selected.client_signed_externally_signed_at).toLocaleString("fr-FR")}` : ""} · consignée le {new Date(selected.client_signed_externally_at).toLocaleString("fr-FR")} · aucune image stockée</p>}
             {selected.status === "signed" && <p className="text-xs text-[#73786f]">PDF final archivé le {selected.signed_at ? new Date(selected.signed_at).toLocaleString("fr-FR") : "—"}.</p>}
           </section>}
@@ -4391,8 +4520,8 @@ function CommercialDocuments({ run }: {
               ...selected,
               details: { ...selected.details, handoverItems: items, handedOverItems: serializeHandoverItems(items) },
             })} />}
-            {selected.document_type === "reception" && <label className="block text-sm">Réserves<textarea value={selected.reservations} onChange={(event) => setSelected({ ...selected, reservations: event.target.value })} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" /></label>}
-            <label className="block text-sm">Observations<textarea value={selected.notes} onChange={(event) => setSelected({ ...selected, notes: event.target.value })} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" /></label>
+            {selected.document_type === "reception" && <label className="block text-sm"><OptionalLabel>Réserves</OptionalLabel><textarea value={selected.reservations} onChange={(event) => setSelected({ ...selected, reservations: event.target.value })} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" /></label>}
+            <label className="block text-sm"><OptionalLabel>Observations</OptionalLabel><textarea value={selected.notes} onChange={(event) => setSelected({ ...selected, notes: event.target.value })} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" /></label>
             <CommercialDetailsFields type={selected.document_type} details={selected.details} onChange={(key, value) => setSelected({ ...selected, details: { ...selected.details, [key]: value } })} />
           </div>}
           {!selected.archived_at && ((selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status)) ||
@@ -4400,17 +4529,6 @@ function CommercialDocuments({ run }: {
             <div className="flex flex-wrap items-start justify-between gap-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
               <div><h3 className="text-sm font-semibold">Signature de l’entreprise · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">{selected.document_type === "contract" ? "Le contrat est figé. Le client peut signer sur son téléphone ou sur la copie imprimée." : "Le document est émis et prêt à être signé par le représentant."}</p></div>
             </div>
-            <div className="border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-[#271f15] dark:text-amber-200">
-              La photo de signature configurée est sélectionnée par défaut si elle existe. Vous pouvez aussi dessiner la signature; la consignation hors application reste disponible.
-            </div>
-            {selected.signatureRecords?.some((signature) => signature.role === "client") && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#c6d1c7] bg-white p-3 text-sm dark:bg-[#1b221c]">
-              <span><b>Signature client déjà enregistrée :</b> {selected.signatureRecords.find((signature) => signature.role === "client")?.signer_name}<span className="mt-1 block text-xs text-[#73786f]">Cette signature historique est conservée.</span></span>
-              <BadgeCheck size={18} className="text-emerald-700" />
-            </div>}
-            {selected.client_signed_externally_at && <div className="flex flex-wrap items-center justify-between gap-2 border border-[#c6d1c7] bg-white p-3 text-sm dark:bg-[#1b221c]">
-              <span><b>Signature client consignée hors application</b><span className="mt-1 block text-xs text-[#73786f]">Confirmation enregistrée le {new Date(selected.client_signed_externally_at).toLocaleString("fr-FR")} par {selected.client_signed_externally_by_name || "—"} · aucune image de signature stockée.</span></span>
-              <BadgeCheck size={18} className="text-emerald-700" />
-            </div>}
             {(() => {
               const companyRecord = selected.signatureRecords?.find((signature) => signature.role === "company");
               if (companyRecord) return <div className="flex flex-wrap items-center justify-between gap-2 border border-[#c6d1c7] bg-white p-3 text-sm dark:bg-[#1b221c]">
@@ -4419,46 +4537,87 @@ function CommercialDocuments({ run }: {
                   : `Signature enregistrée le ${new Date(companyRecord.signed_at || companyRecord.recorded_at).toLocaleString("fr-FR")}`} · Version {companyRecord.contract_version}{companyRecord.signature_sha256 ? ` · SHA-256 ${companyRecord.signature_sha256.slice(0, 16)}…` : " · aucune image de signature stockée"}</span></span>
                 <BadgeCheck size={18} className="text-emerald-700" />
               </div>;
-              return <div className="space-y-2">
-                {configuredCompanySignature && <p className="text-xs text-[#73786f]">La photo de signature configurée est prête par défaut; dessinez dans la zone si vous souhaitez la remplacer.</p>}
-                <SignatureCapture
-                  key={`${selected.id}-company`}
-                  signerName={String(selected.details.companySignatory || "")}
-                  signature={companySignature}
-                  onChange={setCompanySignature}
-                />
-                <button type="button" disabled={!companySignature} onClick={() => void recordCompanySignature(selected)} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">
-                  {selected.document_type === "contract" ? "Signer le contrat" : "Signer le document"}
-                </button>
-              </div>;
+              return <>
+                <fieldset className="grid gap-2 sm:grid-cols-2">
+                  <legend className="mb-2 text-xs text-[#73786f]"><OptionalLabel>Mode de signature</OptionalLabel></legend>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 border p-3 text-xs">
+                    <input type="radio" name={`company-signature-${selected.id}`} checked={companySignatureMode === "outside_app"} onChange={() => setCompanySignatureMode("outside_app")} />
+                    Signature hors application
+                  </label>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 border p-3 text-xs">
+                    <input type="radio" name={`company-signature-${selected.id}`} checked={companySignatureMode === "in_app"} onChange={() => setCompanySignatureMode("in_app")} />
+                    Signer dans l’application
+                  </label>
+                </fieldset>
+                {companySignatureMode === "in_app"
+                  ? <div className="space-y-2">
+                    {configuredCompanySignature && <p className="text-xs text-[#73786f]">La signature configurée est prête par défaut; dessinez dans la zone si vous souhaitez la remplacer.</p>}
+                    <SignatureCapture
+                      key={`${selected.id}-company`}
+                      signerName={String(selected.details.companySignatory || "")}
+                      signature={companySignature}
+                      onChange={setCompanySignature}
+                      onConfirm={(signature) => recordCompanySignature(selected, signature)}
+                    />
+                  </div>
+                  :                   <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block min-w-0 text-xs"><RequiredLabel>Nom du représentant</RequiredLabel>
+                      <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
+                    </label>
+                    <label className="block min-w-0 text-xs"><OptionalLabel>Date de signature</OptionalLabel>
+                      <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
+                    </label>
+                    <button onClick={() => void recordExternalCommercialSignature(selected, "company", outsideCompanyName)} className="min-h-9 w-fit border px-3 text-xs">Consigner signature entreprise hors app</button>
+                  </div>}
+              </>;
             })()}
             <p className="text-[11px] leading-relaxed text-[#73786f]">Les signatures dessinées ou déclarées et les noms sont conservés sans vérification d’identité ni de consentement.</p>
           </section>}
           {!selected.archived_at && !editingDraft &&
             ((selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status)) ||
               (selected.document_type !== "contract" && selected.status === "issued")) && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
-              <h3 className="text-sm font-semibold">Consignation des signatures hors application</h3>
-              <label className="block min-w-0 text-xs">Date de signature (facultative)
-                <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-              </label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(selected.document_type !== "contract" || !selected.signatureRecords?.some((signature) => signature.role === "company")) && <div className="space-y-2">
-                  <label className="block min-w-0 text-xs">Nom du représentant
-                    <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-                  </label>
-                  {!selected.signatureRecords?.some((signature) => signature.role === "company") && <button onClick={() => void recordExternalCommercialSignature(selected, "company", outsideCompanyName)} className="min-h-9 border px-3 text-xs">Consigner signature entreprise hors app</button>}
-                </div>}
-                {(selected.document_type !== "contract" || !selected.client_signed_externally_at) && !selected.signatureRecords?.some((signature) => signature.role === "client") && <div className="min-w-0 space-y-2">
-                  {selected.document_type === "contract"
-                    ? <p className="text-xs">Client : <strong>{outsideClientName}</strong></p>
-                    : <label className="block min-w-0 text-xs">Nom du client
-                      <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-                    </label>}
-                  <button onClick={() => void (selected.document_type === "contract"
-                    ? recordExternalClientSignature(selected)
-                    : recordExternalCommercialSignature(selected, "client", outsideClientName))} className="min-h-9 border px-3 text-xs">Consigner signature client hors app</button>
-                </div>}
-              </div>
+              <h3 className="text-sm font-semibold">Signature du client</h3>
+              {(() => {
+                const clientRecord = selected.signatureRecords?.find((signature) => signature.role === "client");
+                if (clientRecord) return <p className="text-sm">Signature de {clientRecord.signer_name} déjà enregistrée.</p>;
+                if (selected.client_signed_externally_at) return <p className="text-sm">Signature client consignée hors application le {new Date(selected.client_signed_externally_at).toLocaleString("fr-FR")}.</p>;
+                return <>
+                  <fieldset className="grid gap-2 sm:grid-cols-2">
+                    <legend className="mb-2 text-xs text-[#73786f]"><OptionalLabel>Mode de signature du client</OptionalLabel></legend>
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2 border p-3 text-xs">
+                      <input type="radio" name={`client-signature-${selected.id}`} checked={clientSignatureMode === "outside_app"} onChange={() => setClientSignatureMode("outside_app")} />
+                      Signature hors application
+                    </label>
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2 border p-3 text-xs">
+                      <input type="radio" name={`client-signature-${selected.id}`} checked={clientSignatureMode === "link"} onChange={() => setClientSignatureMode("link")} />
+                      Lien de signature en ligne
+                    </label>
+                  </fieldset>
+                  {clientSignatureMode === "outside_app"
+                    ? <div className="grid gap-3 sm:grid-cols-2">
+                      {selected.document_type === "contract"
+                        ? <p className="text-xs">Client : <strong>{outsideClientName}</strong></p>
+                        : <label className="block min-w-0 text-xs"><RequiredLabel>Nom du client</RequiredLabel>
+                          <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
+                        </label>}
+                      <label className="block min-w-0 text-xs"><OptionalLabel>Date de signature</OptionalLabel>
+                        <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
+                      </label>
+                      <button onClick={() => void (selected.document_type === "contract"
+                        ? recordExternalClientSignature(selected)
+                        : recordExternalCommercialSignature(selected, "client", outsideClientName))} className="min-h-9 w-fit border px-3 text-xs">Consigner signature client hors app</button>
+                    </div>
+                    : <div className="space-y-2">
+                      {!signingLink
+                        ? <button disabled={signingLinkBusy} onClick={() => void createClientSigningLink(selected)} className="min-h-10 border border-[#c6d1c7] px-3 text-xs disabled:opacity-50">{signingLinkBusy ? "Création…" : "Créer le lien client"}</button>
+                        : <div className="space-y-2 text-xs">
+                          <p className="break-all">{signingLink.url}</p>
+                          <p className="text-[#73786f]">Valable jusqu’au {new Date(signingLink.expiresAt).toLocaleString("fr-FR")} ou jusqu’à la signature; utilisable une seule fois.</p>
+                          <button onClick={() => void copyClientSigningLink()} className="min-h-9 border px-3">Copier le lien</button>
+                        </div>}
+                    </div>}
+                </>;
+              })()}
             </section>}
           {signingLink && !selected.archived_at && selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status) && !selected.signatureRecords?.some((signature) => signature.role === "client") && !selected.client_signed_externally_at && <section className="space-y-1 border border-[#e8e5de] bg-white p-4 text-xs dark:border-[#2b342c] dark:bg-[#1b221c]">
             <h3 className="font-semibold">Lien de signature client</h3>
@@ -4467,27 +4626,30 @@ function CommercialDocuments({ run }: {
           </section>}
           {selected.document_type === "reception" && !selected.archived_at && (selected.status !== "draft" || editingDraft) && <section className="space-y-3 border border-[#e8e5de] p-4 dark:border-[#2b342c]">
             <h3 className="text-sm font-semibold">Réserves et corrections</h3>
+            <label className="block text-xs"><RequiredLabel>Description de la réserve</RequiredLabel>
+              <input value={reservationDescription} onChange={(event) => setReservationDescription(event.target.value)} placeholder="Décrire une réserve" className="mt-1 min-h-10 w-full border bg-white px-3 py-2 text-sm dark:bg-[#1b221c]" />
+            </label>
             <div className="flex gap-2">
-              <input value={reservationDescription} onChange={(event) => setReservationDescription(event.target.value)} placeholder="Décrire une réserve" className="min-w-0 flex-1 border bg-white px-3 py-2 text-sm dark:bg-[#1b221c]" />
-              <button onClick={() => { void addReservation(selected, reservationDescription); setReservationDescription(""); }} className="border px-3 text-sm">Ajouter</button>
+              <button onClick={() => void addReservation(selected, reservationDescription)} disabled={reservationDescription.trim().length < 2} className="border px-3 text-sm disabled:opacity-50">Ajouter</button>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className="block text-xs">Échéance
+              <label className="block text-xs"><OptionalLabel>Échéance</OptionalLabel>
                 <input type="date" value={reservationDueAt} onChange={(event) => setReservationDueAt(event.target.value)} className="mt-1 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" />
               </label>
-              <label className="block text-xs">Suivi
+              <label className="block text-xs"><OptionalLabel>Suivi</OptionalLabel>
                 <input type="date" value={reservationFollowUpAt} onChange={(event) => setReservationFollowUpAt(event.target.value)} className="mt-1 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" />
               </label>
             </div>
             {(selected.reservationsList || []).map((reservation) => <div key={reservation.id} className="border-t pt-3 text-xs">
               <p className="font-semibold">{reservation.description}</p>
               {reservation.correction && <p className="mt-1">Correction prévue : {reservation.correction}</p>}
-              <textarea
-                value={reservationCorrections[reservation.id] ?? reservation.correction ?? ""}
-                onChange={(event) => setReservationCorrections((current) => ({ ...current, [reservation.id]: event.target.value }))}
-                placeholder="Correction à effectuer"
-                className="mt-2 min-h-16 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]"
-              />
+              <label className="mt-2 block text-xs"><OptionalLabel>Correction à effectuer</OptionalLabel>
+                <textarea
+                  value={reservationCorrections[reservation.id] ?? reservation.correction ?? ""}
+                  onChange={(event) => setReservationCorrections((current) => ({ ...current, [reservation.id]: event.target.value }))}
+                  className="mt-1 min-h-16 w-full border bg-white px-3 py-2 text-sm dark:bg-[#1b221c]"
+                />
+              </label>
               <div className="mt-2 flex flex-wrap gap-2">
                 {(["open", "in_progress", "resolved", "cancelled"] as const).map((status) => <button key={status} onClick={() => void updateReservation(selected.id, reservation.id, status, reservationCorrections[reservation.id] ?? reservation.correction)} className={`border px-2 py-1 ${reservation.status === status ? "bg-[#293b32] text-white" : ""}`}>{status === "open" ? "Ouverte" : status === "in_progress" ? "En cours" : status === "resolved" ? "Résolue" : "Annulée"}</button>)}
               </div>
@@ -4506,7 +4668,7 @@ function CommercialDocuments({ run }: {
           <DialogTitle>Créer un avenant</DialogTitle>
           <DialogDescription>Le motif sera conservé avec la nouvelle version brouillon.</DialogDescription>
         </DialogHeader>
-        <label className="block text-sm">Motif de l’avenant
+        <label className="block text-sm"><RequiredLabel>Motif de l’avenant</RequiredLabel>
           <textarea value={amendmentReason} onChange={(event) => setAmendmentReason(event.target.value)} className="mt-1 min-h-28 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" />
         </label>
         <div className="flex justify-end gap-2">
@@ -4997,8 +5159,8 @@ function Invoices({
             <div className="space-y-2"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">PRESTATIONS ET PRIX CONVENUS</h3>
               {(correctionFor.items || []).filter((item) => item.key).map((item) => <label key={item.key} className="grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-3 text-xs"><span>{item.label} · {item.quantity} {item.unit}</span><NumericInput min="0" step="1" value={correctionPrices[item.key!] ?? item.unitPrice} onChange={(event) => setCorrectionPrices((current) => ({ ...current, [item.key!]: event.target.value }))} className="h-10 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-right" aria-label={`Prix unitaire ${item.label}`} /></label>)}
             </div>
-            <label className="block space-y-1 text-xs"><span>Remise globale conservée / corrigée (FCFA)</span><NumericInput required min="0" max={correctionSubtotal} step="1" value={correctionDiscount} onChange={(event) => setCorrectionDiscount(event.target.value)} className="h-10 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3" /></label>
-            <label className="block space-y-1 text-xs"><span>Motif de rectification</span><textarea required minLength={3} maxLength={1000} value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} rows={3} className="w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] p-3" /></label>
+            <label className="block space-y-1 text-xs"><RequiredLabel>Remise globale conservée / corrigée (FCFA)</RequiredLabel><NumericInput required min="0" max={correctionSubtotal} step="1" value={correctionDiscount} onChange={(event) => setCorrectionDiscount(event.target.value)} className="h-10 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3" /></label>
+            <label className="block space-y-1 text-xs"><RequiredLabel>Motif de rectification</RequiredLabel><textarea required minLength={3} maxLength={1000} value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} rows={3} className="w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] p-3" /></label>
             <div className="flex items-center justify-between border-t border-[#e8e5de] dark:border-[#2b342c] pt-3 text-sm"><span>Nouveau total</span><strong>{formatCurrency(correctionTotal)}</strong></div>
             <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => setCorrectionFor(null)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button type="submit" disabled={!correctionReason.trim() || Number(correctionDiscount) > correctionSubtotal || correctionTotal < correctionFor.paid} className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white disabled:opacity-50">Créer la facture rectificative</button></StickyFormActions>
           </form>}
@@ -6288,7 +6450,7 @@ function SupplementalServices({ run }: {
             <label className="flex items-center gap-2 pt-6 text-sm"><input type="checkbox" checked={draft.active} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} />Afficher dans le calculateur public</label>
           </div>
           <label className="block text-sm font-medium"><OptionalLabel>Description</OptionalLabel><textarea maxLength={1500} rows={3} className={inputClass} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
-          <div className="flex flex-wrap items-center gap-3">{draft.photoAssetId && <p className="text-xs text-[#72766e] dark:text-[#aab3a8]">Photo sélectionnée #{draft.photoAssetId}</p>}<label className="inline-flex min-h-10 cursor-pointer items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Upload size={14} />{draft.photoAssetId ? "Remplacer la photo" : "Ajouter une photo"} <span className="text-[#85877f]">(optionnel)</span><input type="file" accept="image/png,image/jpeg,image/webp,image/avif" className="sr-only" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>{draft.photoAssetId && <button type="button" onClick={() => setDraft({ ...draft, photoAssetId: null })} className="text-xs text-[#8a4d43] dark:text-[#e08b7d]">Retirer la photo</button>}</div>
+          <div className="flex flex-wrap items-center gap-3">{draft.photoAssetId && <p className="text-xs text-[#72766e] dark:text-[#aab3a8]">Photo sélectionnée #{draft.photoAssetId}</p>}<label className="inline-flex min-h-10 cursor-pointer items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Upload size={14} />{draft.photoAssetId ? "Remplacer la photo" : "Ajouter une photo"} <span className="text-[#85877f]">(facultatif)</span><input type="file" accept="image/png,image/jpeg,image/webp,image/avif" className="sr-only" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>{draft.photoAssetId && <button type="button" onClick={() => setDraft({ ...draft, photoAssetId: null })} className="text-xs text-[#8a4d43] dark:text-[#e08b7d]">Retirer la photo</button>}</div>
           <StickyFormActions className="justify-end px-0"><button type="button" onClick={() => setEditorOpen(false)} className="min-h-10 border border-[#dedbd3] dark:border-[#333d34] px-4 text-sm">Annuler</button><button className="min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-4 text-sm font-semibold text-white">{editingId ? "Enregistrer" : "Créer la prestation"}</button></StickyFormActions>
         </form>
       </DialogContent>
