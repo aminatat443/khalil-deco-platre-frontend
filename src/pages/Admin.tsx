@@ -3713,7 +3713,14 @@ function CommercialDocuments({ run }: {
     setOutsideClientName(selected.details.clientSignatory || selected.details.receivedBy ||
       selected.details.recipientName || selected.customer.name || "");
     setOutsideCompanyName(selected.details.companySignatory || "");
-  }, [selected]);
+  }, [
+    selected?.id,
+    selected?.details.clientSignatory,
+    selected?.details.receivedBy,
+    selected?.details.recipientName,
+    selected?.customer.name,
+    selected?.details.companySignatory,
+  ]);
   const [configuredCompanySignature, setConfiguredCompanySignature] = useState("");
   const configuredSignatureFilenameRef = useRef("");
   const [signingLink, setSigningLink] = useState<{ url: string; expiresAt: string } | null>(null);
@@ -3930,10 +3937,21 @@ function CommercialDocuments({ run }: {
       await refresh();
     }, "Brouillon commercial créé.");
   };
-  const refreshSelected = async (id: number) => {
-    setSelected(await api<CommercialDocument>(`/admin/commercial-documents/${id}`));
-    setEditingDraft(false);
-    await refresh();
+  const applyDocumentUpdate = (document: CommercialDocument, closeEditing = false, selectDocument = false) => {
+    setSelected((current) => selectDocument || current?.id === document.id ? document : current);
+    setItems((current) => {
+      const companySigned = Boolean(document.signatureRecords?.some((signature) => signature.role === "company"));
+      const clientSigned = Boolean(document.signatureRecords?.some((signature) => signature.role === "client") || document.client_signed_externally_at);
+      const updated = { ...document, hasCompanySignature: companySigned, hasClientSignature: clientSigned };
+      return current.some((item) => item.id === document.id)
+        ? current.map((item) => item.id === document.id ? updated : item)
+        : [updated, ...current];
+    });
+    if (closeEditing) setEditingDraft(false);
+  };
+  const refreshSelected = async (id: number, closeEditing = false) => {
+    const document = await api<CommercialDocument>(`/admin/commercial-documents/${id}`);
+    applyDocumentUpdate(document, closeEditing);
   };
   const openDocument = (item: CommercialDocument) => {
     setEditingDraft(false);
@@ -3951,8 +3969,10 @@ function CommercialDocuments({ run }: {
       message: "Le document sera finalisé avec une version instantanée conservée.",
       confirmLabel: "Émettre",
     }))) return;
-    await run(async () => { await refreshSelected((await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/finalize`, { method: "POST" })).id); },
-      "Document émis.");
+    await run(async () => {
+      const document = await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/finalize`, { method: "POST" });
+      applyDocumentUpdate(document);
+    }, "Document émis.");
   };
   const prepareClientSignature = async (item: CommercialDocument) => {
     let document = item;
@@ -3973,9 +3993,8 @@ function CommercialDocuments({ run }: {
       let current = document;
       if (current.status === "draft") {
         current = await api<CommercialDocument>(`/admin/commercial-documents/${current.id}/finalize`, { method: "POST" });
-        setSelected(current);
       }
-      await refreshSelected(current.id);
+      applyDocumentUpdate(current);
     }, "Contrat préparé pour signature.");
   };
   const recordCompanySignature = async (item: CommercialDocument, signature: string) => {
@@ -3984,11 +4003,11 @@ function CommercialDocuments({ run }: {
       return;
     }
     await run(async () => {
-      await api(`/admin/commercial-documents/${item.id}/record-signature`, {
+      const document = await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/record-signature`, {
         method: "POST",
         body: JSON.stringify({ role: "company", signature }),
       });
-      await refreshSelected(item.id);
+      applyDocumentUpdate(document);
     }, "Signature de l’entreprise enregistrée.");
   };
   const recordExternalClientSignature = async (item: CommercialDocument) => {
@@ -3998,13 +4017,13 @@ function CommercialDocuments({ run }: {
       confirmLabel: "Enregistrer la signature",
     }))) return;
     await run(async () => {
-      await api(`/admin/commercial-documents/${item.id}/record-external-client-signature`, {
+      const document = await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/record-external-client-signature`, {
         method: "POST",
         body: JSON.stringify({
           ...(outsideSignedDate ? { signedAt: new Date(`${outsideSignedDate}T12:00:00.000Z`).toISOString() } : {}),
         }),
       });
-      await refreshSelected(item.id);
+      applyDocumentUpdate(document);
     }, "Signature client consignée dans l’historique.");
   };
   const recordExternalCommercialSignature = async (item: CommercialDocument, role: "client" | "company", signerName: string) => {
@@ -4019,7 +4038,7 @@ function CommercialDocuments({ run }: {
       confirmLabel: "Enregistrer la signature",
     }))) return;
     await run(async () => {
-      await api(`/admin/commercial-documents/${item.id}/record-external-signature`, {
+      const document = await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/record-external-signature`, {
         method: "POST",
         body: JSON.stringify({
           role,
@@ -4027,7 +4046,7 @@ function CommercialDocuments({ run }: {
           ...(outsideSignedDate ? { signedAt: new Date(`${outsideSignedDate}T12:00:00.000Z`).toISOString() } : {}),
         }),
       });
-      await refreshSelected(item.id);
+      applyDocumentUpdate(document);
     }, "Signature consignée hors application dans l’historique du document.");
   };
   const createClientSigningLink = async (item: CommercialDocument) => {
@@ -4053,8 +4072,8 @@ function CommercialDocuments({ run }: {
   };
   const finalizeContract = async (item: CommercialDocument) => {
     await run(async () => {
-      await api(`/admin/commercial-documents/${item.id}/finalize-signatures`, { method: "POST" });
-      await refreshSelected(item.id);
+      const document = await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/finalize-signatures`, { method: "POST" });
+      applyDocumentUpdate(document);
     }, "Contrat signé et PDF final archivé.");
   };
   const createAmendment = async (item: CommercialDocument) => {
@@ -4071,7 +4090,7 @@ function CommercialDocuments({ run }: {
       });
       setAmendmentOpen(false);
       setAmendmentDocument(null);
-      await refreshSelected(created.id);
+      applyDocumentUpdate(created, true, true);
     }, "Avenant créé.");
   };
   const updateReservation = async (documentId: number, reservationId: number, status: "open" | "in_progress" | "resolved" | "cancelled", correction?: string, dueAt?: string, followUpAt?: string) => {
@@ -4145,7 +4164,7 @@ function CommercialDocuments({ run }: {
         receptionItems: item.document_type === "reception" ? item.snapshot?.receptionItems || [] : undefined,
         affectedItems: item.document_type === "special_situation" ? item.snapshot?.affectedItems || [] : undefined,
       }) });
-      await refreshSelected(item.id);
+      await refreshSelected(item.id, true);
     }, "Brouillon mis à jour.");
   };
   const getPdf = async (item: CommercialDocument, action: "generated" | "downloaded" | "printed" | "signed" = "generated") => {
