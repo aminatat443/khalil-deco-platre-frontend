@@ -3164,7 +3164,11 @@ function CommercialDetailsSummary({
         : field.kind === "date"
           ? formatPaymentDate(String(value))
           : String(value);
-      return { key: field.key, label: field.label, value: displayValue };
+      return {
+        key: field.key,
+        label: field.key === "companySignatory" ? "Signature de l’entreprise" : field.label,
+        value: displayValue,
+      };
     })
     .filter((row): row is { key: string; label: string; value: string } => row !== null);
   const signature = String(details.companySignatureImage || "");
