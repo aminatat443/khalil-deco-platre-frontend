@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useState,
   useRef,
   useMemo,
@@ -3653,6 +3654,15 @@ function CommercialDocuments({ run }: {
   const [createOpen, setCreateOpen] = useState(false);
   const [createStep, setCreateStep] = useState(0);
   const [selected, setSelected] = useState<CommercialDocument | null>(null);
+  const selectedDialogRef = useRef<HTMLDivElement | null>(null);
+  const selectedDialogScrollTopRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const scrollTop = selectedDialogScrollTopRef.current;
+    const scrollContainer = selectedDialogRef.current?.querySelector<HTMLElement>("[data-modal-scroll]");
+    if (scrollTop === null || !scrollContainer) return;
+    scrollContainer.scrollTop = scrollTop;
+    selectedDialogScrollTopRef.current = null;
+  }, [selected]);
   const [companySignatureMode, setCompanySignatureMode] = useState<"in_app" | "outside_app">("outside_app");
   const [clientSignatureMode, setClientSignatureMode] = useState<"link" | "outside_app">("outside_app");
   const [editingDraft, setEditingDraft] = useState(false);
@@ -3884,6 +3894,12 @@ function CommercialDocuments({ run }: {
     }, "Brouillon commercial créé.");
   };
   const applyDocumentUpdate = (document: CommercialDocument, closeEditing = false, selectDocument = false) => {
+    if (selected?.id === document.id) {
+      const scrollContainer = selectedDialogRef.current?.querySelector<HTMLElement>("[data-modal-scroll]");
+      selectedDialogScrollTopRef.current = scrollContainer?.scrollTop ?? 0;
+    } else if (selectDocument) {
+      selectedDialogScrollTopRef.current = 0;
+    }
     setSelected((current) => selectDocument || current?.id === document.id ? document : current);
     setItems((current) => {
       const companySigned = Boolean(document.signatureRecords?.some((signature) => signature.role === "company"));
@@ -3902,7 +3918,10 @@ function CommercialDocuments({ run }: {
   const openDocument = (item: CommercialDocument) => {
     setEditingDraft(false);
     void api<CommercialDocument>(`/admin/commercial-documents/${item.id}`)
-      .then(setSelected)
+      .then((document) => {
+        if (selected?.id === document.id) applyDocumentUpdate(document);
+        else setSelected(document);
+      })
       .catch((reason: unknown) => toast.error(reason instanceof Error ? reason.message : "Impossible d'ouvrir le document."));
   };
   const finalize = async (item: CommercialDocument) => {
@@ -4371,7 +4390,7 @@ function CommercialDocuments({ run }: {
       </DialogContent>
     </Dialog>
     <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-      <DialogContent onInteractOutside={keepDialogAroundShareTray} footer={selectedActionFooter} scrollClassName="flex-1 gap-0 overflow-x-hidden" className="flex max-h-[92dvh] min-h-0 w-[calc(100vw-1rem)] max-w-2xl min-w-0 flex-col overflow-hidden border-[#e8e5de] bg-[#fbfaf7] dark:border-[#2b342c] dark:bg-[#171d18]">
+      <DialogContent ref={selectedDialogRef} onInteractOutside={keepDialogAroundShareTray} footer={selectedActionFooter} scrollClassName="flex-1 gap-0 overflow-x-hidden" className="flex max-h-[92dvh] min-h-0 w-[calc(100vw-1rem)] max-w-2xl min-w-0 flex-col overflow-hidden border-[#e8e5de] bg-[#fbfaf7] dark:border-[#2b342c] dark:bg-[#171d18]">
         {selected && <><DialogHeader><DialogTitle className="font-heading text-2xl">{selected.typeLabel} · {selected.number}</DialogTitle><DialogDescription>{selected.customer.name} · Devis {selected.quoteNumber} · {commercialDocumentStatusLabels[selected.status]}</DialogDescription></DialogHeader>
           <section className="space-y-2 border bg-white p-4 text-sm dark:bg-[#1b221c]">
             <p><b>Projet :</b> {selectedQuoteDetails?.project.location || "—"}</p>
