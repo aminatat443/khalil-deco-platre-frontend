@@ -2437,11 +2437,8 @@ function Quotes({
               version={selectedQuote.version}
               acceptedVersion={selectedQuote.accepted_version}
               signerName={selectedQuote.company?.manager || selectedQuote.company?.name || "Représentant de l’entreprise"}
-              clientSignerName={selectedQuote.customer.name}
               configuredFilename={selectedQuote.company?.signature}
               signatures={selectedQuote.signatures}
-              canRecordCompanyExternal={["Devis préparé", "Devis envoyé", "Devis accepté"].includes(selectedQuote.status)}
-              canRecordClientExternal={["Devis envoyé", "Devis accepté"].includes(selectedQuote.status)}
               locked={Boolean(selectedQuote.accepted_at)}
               canManage={canCreate}
               canCreateLink={selectedQuote.status === "Devis envoyé" && !selectedQuote.accepted_at}
@@ -3472,14 +3469,11 @@ function DocumentSignatureControls({
   version,
   acceptedVersion,
   signerName,
-  clientSignerName,
   configuredFilename,
   signatures = [],
   locked,
   canManage,
   canCreateLink,
-  canRecordCompanyExternal,
-  canRecordClientExternal,
   run,
   onUpdated,
 }: {
@@ -3489,21 +3483,15 @@ function DocumentSignatureControls({
   version?: number;
   acceptedVersion?: number | null;
   signerName: string;
-  clientSignerName: string;
   configuredFilename?: string;
   signatures?: DocumentSignature[];
   locked: boolean;
   canManage: boolean;
   canCreateLink: boolean;
-  canRecordCompanyExternal: boolean;
-  canRecordClientExternal: boolean;
   run: (action: () => Promise<unknown>, success?: string) => Promise<void>;
   onUpdated: () => Promise<void>;
 }) {
   const [signatureDraft, setSignatureDraft] = useState("");
-  const [outsideCompanyName, setOutsideCompanyName] = useState(signerName);
-  const [outsideClientName, setOutsideClientName] = useState(clientSignerName);
-  const [outsideSignedDate, setOutsideSignedDate] = useState("");
   const [companySignatureMode, setCompanySignatureMode] = useState<"in_app" | "outside_app">("outside_app");
   const [clientSignatureMode, setClientSignatureMode] = useState<"link" | "outside_app">("outside_app");
   const [companyImage, setCompanyImage] = useState("");
@@ -3528,9 +3516,6 @@ function DocumentSignatureControls({
     setSignatureDraft("");
     setCompanyImage("");
     setClientImage("");
-    setOutsideSignedDate("");
-    setOutsideCompanyName(signerName);
-    setOutsideClientName(clientSignerName);
     setCompanySignatureMode("outside_app");
     setClientSignatureMode("outside_app");
     const fetchImage = async (role: "company" | "client") => {
@@ -3566,7 +3551,7 @@ function DocumentSignatureControls({
       disposed = true;
       if (companyObjectUrl) URL.revokeObjectURL(companyObjectUrl);
     };
-  }, [apiPrefix, companyRecordId, configuredFilename, documentId, clientRecordId, signerName, clientSignerName]);
+  }, [apiPrefix, companyRecordId, configuredFilename, documentId, clientRecordId]);
 
   const saveCompanySignature = (signature: string) => run(async () => {
     await api(`/admin/${apiPrefix}/${documentId}/signatures/company`, {
@@ -3576,16 +3561,6 @@ function DocumentSignatureControls({
     setSignatureDraft("");
     await onUpdated();
   }, "Signature de l’entreprise enregistrée pour ce document.");
-  const recordExternalSignature = (role: "company" | "client", name: string) => run(async () => {
-    await api(`/admin/${apiPrefix}/${documentId}/signatures/${role}/external`, {
-      method: "POST",
-      body: JSON.stringify({
-        signerName: name,
-        ...(outsideSignedDate ? { signedAt: new Date(`${outsideSignedDate}T12:00:00.000Z`).toISOString() } : {}),
-      }),
-    });
-    await onUpdated();
-  }, `Signature ${role === "company" ? "de l’entreprise" : "du client"} consignée hors application.`);
   const restoreConfiguredSignature = () => run(async () => {
     await api(`/admin/${apiPrefix}/${documentId}/signatures/company`, { method: "DELETE" });
     await onUpdated();
@@ -3613,7 +3588,7 @@ function DocumentSignatureControls({
   };
 
   return <section className="mx-5 space-y-4 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4 sm:mx-7">
-    <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">Choisissez un mode de signature pour chaque partie. Une date hors application n’est ajoutée que si elle est renseignée.</p></div>
+    <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">Par défaut, le document est prévu pour une signature sur papier, sans consignation dans l’application. Vous pouvez choisir une signature dans l’application ou un lien en ligne.</p></div>
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">Signature de l’entreprise</p>
@@ -3624,19 +3599,11 @@ function DocumentSignatureControls({
         {canManage && !locked && !companyRecord && <>
           <fieldset className="grid gap-2 border-t border-[#efede7] pt-2 sm:grid-cols-2">
             <legend className="mb-1 text-xs text-[#73786f]"><OptionalLabel>Mode de signature</OptionalLabel></legend>
-            <label className={`flex min-h-9 items-center gap-2 border px-2 text-xs ${!canRecordCompanyExternal ? "opacity-50" : ""}`}><input type="radio" name={`quote-company-signature-${documentId}`} checked={companySignatureMode === "outside_app"} disabled={!canRecordCompanyExternal} onChange={() => setCompanySignatureMode("outside_app")} />Hors application</label>
+            <label className="flex min-h-9 items-center gap-2 border px-2 text-xs"><input type="radio" name={`quote-company-signature-${documentId}`} checked={companySignatureMode === "outside_app"} onChange={() => setCompanySignatureMode("outside_app")} />Sur papier (par défaut)</label>
             <label className="flex min-h-9 items-center gap-2 border px-2 text-xs"><input type="radio" name={`quote-company-signature-${documentId}`} checked={companySignatureMode === "in_app"} onChange={() => setCompanySignatureMode("in_app")} />Dans l’application</label>
           </fieldset>
           {companySignatureMode === "outside_app"
-            ? canRecordCompanyExternal && <div className="space-y-2">
-              <label className="block text-xs"><RequiredLabel>Nom du représentant</RequiredLabel>
-                <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-              </label>
-              <label className="block text-xs"><OptionalLabel>Date de signature</OptionalLabel>
-                <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-              </label>
-              <button type="button" onClick={() => recordExternalSignature("company", outsideCompanyName.trim())} disabled={outsideCompanyName.trim().length < 2} className="min-h-9 bg-[#293b32] px-3 text-xs font-medium text-white disabled:opacity-50">Enregistrer signature entreprise</button>
-            </div>
+            ? <p className="text-xs text-[#73786f]">Imprimez le document pour le faire signer. Aucune signature n’est enregistrée dans l’application.</p>
             : <SignatureCapture signerName={signerName} signature={signatureDraft} onChange={setSignatureDraft} onConfirm={(signature) => saveCompanySignature(signature)} />}
         </>}
         {locked && <p className="text-xs text-[#73786f]">La version signée est verrouillée.</p>}
@@ -3649,19 +3616,11 @@ function DocumentSignatureControls({
         {canManage && !clientRecord && <>
           <fieldset className="grid gap-2 border-t border-[#efede7] pt-2 sm:grid-cols-2">
             <legend className="mb-1 text-xs text-[#73786f]"><OptionalLabel>Mode de signature du client</OptionalLabel></legend>
-            <label className={`flex min-h-9 items-center gap-2 border px-2 text-xs ${!canRecordClientExternal ? "opacity-50" : ""}`}><input type="radio" name={`quote-client-signature-${documentId}`} checked={clientSignatureMode === "outside_app"} disabled={!canRecordClientExternal} onChange={() => setClientSignatureMode("outside_app")} />Hors application</label>
+            <label className="flex min-h-9 items-center gap-2 border px-2 text-xs"><input type="radio" name={`quote-client-signature-${documentId}`} checked={clientSignatureMode === "outside_app"} onChange={() => setClientSignatureMode("outside_app")} />Sur papier (par défaut)</label>
             <label className={`flex min-h-9 items-center gap-2 border px-2 text-xs ${!canCreateLink ? "opacity-50" : ""}`}><input type="radio" name={`quote-client-signature-${documentId}`} checked={clientSignatureMode === "link"} disabled={!canCreateLink} onChange={() => setClientSignatureMode("link")} />Lien en ligne</label>
           </fieldset>
           {clientSignatureMode === "outside_app"
-            ? canRecordClientExternal && <div className="space-y-2">
-              <label className="block text-xs"><RequiredLabel>Nom du client</RequiredLabel>
-                <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-              </label>
-              <label className="block text-xs"><OptionalLabel>Date de signature</OptionalLabel>
-                <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-              </label>
-              <button type="button" onClick={() => recordExternalSignature("client", outsideClientName.trim())} disabled={outsideClientName.trim().length < 2} className="min-h-9 bg-[#293b32] px-3 text-xs font-medium text-white disabled:opacity-50">Enregistrer signature client</button>
-            </div>
+            ? <p className="text-xs text-[#73786f]">Imprimez le document pour le faire signer. Aucune signature n’est enregistrée dans l’application.</p>
             : canCreateLink && <div className="space-y-2">
               <button type="button" onClick={() => void createSigningLink()} disabled={linkBusy} className="inline-flex min-h-9 items-center gap-2 border px-3 text-xs disabled:opacity-50"><Link2 size={14} />{linkBusy ? "Création…" : "Créer / régénérer le lien"}</button>
               {signingLink && <>
@@ -3694,9 +3653,6 @@ function CommercialDocuments({ run }: {
   const [createOpen, setCreateOpen] = useState(false);
   const [createStep, setCreateStep] = useState(0);
   const [selected, setSelected] = useState<CommercialDocument | null>(null);
-  const [outsideClientName, setOutsideClientName] = useState("");
-  const [outsideCompanyName, setOutsideCompanyName] = useState("");
-  const [outsideSignedDate, setOutsideSignedDate] = useState("");
   const [companySignatureMode, setCompanySignatureMode] = useState<"in_app" | "outside_app">("outside_app");
   const [clientSignatureMode, setClientSignatureMode] = useState<"link" | "outside_app">("outside_app");
   const [editingDraft, setEditingDraft] = useState(false);
@@ -3712,19 +3668,6 @@ function CommercialDocuments({ run }: {
   const [reservationDueAt, setReservationDueAt] = useState("");
   const [reservationFollowUpAt, setReservationFollowUpAt] = useState("");
   const [companySignature, setCompanySignature] = useState("");
-  useEffect(() => {
-    if (!selected) return;
-    setOutsideClientName(selected.details.clientSignatory || selected.details.receivedBy ||
-      selected.details.recipientName || selected.customer.name || "");
-    setOutsideCompanyName(selected.details.companySignatory || "");
-  }, [
-    selected?.id,
-    selected?.details.clientSignatory,
-    selected?.details.receivedBy,
-    selected?.details.recipientName,
-    selected?.customer.name,
-    selected?.details.companySignatory,
-  ]);
   const [configuredCompanySignature, setConfiguredCompanySignature] = useState("");
   const configuredSignatureFilenameRef = useRef("");
   const [signingLink, setSigningLink] = useState<{ url: string; expiresAt: string } | null>(null);
@@ -3778,7 +3721,6 @@ function CommercialDocuments({ run }: {
     setCompanySignature("");
     setSigningLink(null);
     setEditingDraft(false);
-    setOutsideSignedDate("");
     setCompanySignatureMode("outside_app");
     setClientSignatureMode("outside_app");
   }, [selected?.id]);
@@ -3990,7 +3932,7 @@ function CommercialDocuments({ run }: {
     }
     if (!(await confirm({
       title: "Préparer le contrat pour signature ?",
-      message: "Le contrat sera figé. L’entreprise pourra signer avec sa signature configurée ou en dessinant; la consignation hors application et le lien client restent facultatifs.",
+      message: "Le contrat sera figé. Par défaut, les signatures seront apposées sur la copie papier sans être enregistrées dans l’application. La signature dans l’application ou le lien client restent facultatifs.",
       confirmLabel: "Préparer le contrat",
     }))) return;
     await run(async () => {
@@ -4013,45 +3955,6 @@ function CommercialDocuments({ run }: {
       });
       applyDocumentUpdate(document);
     }, "Signature de l’entreprise enregistrée.");
-  };
-  const recordExternalClientSignature = async (item: CommercialDocument) => {
-    if (!(await confirm({
-      title: "Enregistrer la signature du client ?",
-      message: "Par défaut, la signature sera consignée comme effectuée hors application. Aucune image ne sera créée. Vous pouvez aussi créer un lien de signature facultatif.",
-      confirmLabel: "Enregistrer la signature",
-    }))) return;
-    await run(async () => {
-      const document = await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/record-external-client-signature`, {
-        method: "POST",
-        body: JSON.stringify({
-          ...(outsideSignedDate ? { signedAt: new Date(`${outsideSignedDate}T12:00:00.000Z`).toISOString() } : {}),
-        }),
-      });
-      applyDocumentUpdate(document);
-    }, "Signature client consignée dans l’historique.");
-  };
-  const recordExternalCommercialSignature = async (item: CommercialDocument, role: "client" | "company", signerName: string) => {
-    const name = signerName.trim();
-    if (name.length < 2) {
-      toast.error("Renseignez le nom du signataire.");
-      return;
-    }
-    if (!(await confirm({
-      title: `Enregistrer la signature ${role === "client" ? "du client" : "de l’entreprise"} ?`,
-      message: `Par défaut, cette signature sera consignée comme effectuée hors application au nom de ${name}. Aucune image ne sera créée.`,
-      confirmLabel: "Enregistrer la signature",
-    }))) return;
-    await run(async () => {
-      const document = await api<CommercialDocument>(`/admin/commercial-documents/${item.id}/record-external-signature`, {
-        method: "POST",
-        body: JSON.stringify({
-          role,
-          signerName: name,
-          ...(outsideSignedDate ? { signedAt: new Date(`${outsideSignedDate}T12:00:00.000Z`).toISOString() } : {}),
-        }),
-      });
-      applyDocumentUpdate(document);
-    }, "Signature consignée hors application dans l’historique du document.");
   };
   const createClientSigningLink = async (item: CommercialDocument) => {
     setSigningLinkBusy(true);
@@ -4565,7 +4468,7 @@ function CommercialDocuments({ run }: {
                   <legend className="mb-2 text-xs text-[#73786f]"><OptionalLabel>Mode de signature</OptionalLabel></legend>
                   <label className="flex min-h-11 cursor-pointer items-center gap-2 border p-3 text-xs">
                     <input type="radio" name={`company-signature-${selected.id}`} checked={companySignatureMode === "outside_app"} onChange={() => setCompanySignatureMode("outside_app")} />
-                    Signature hors application
+                    Signature papier (par défaut)
                   </label>
                   <label className="flex min-h-11 cursor-pointer items-center gap-2 border p-3 text-xs">
                     <input type="radio" name={`company-signature-${selected.id}`} checked={companySignatureMode === "in_app"} onChange={() => setCompanySignatureMode("in_app")} />
@@ -4583,18 +4486,10 @@ function CommercialDocuments({ run }: {
                       onConfirm={(signature) => recordCompanySignature(selected, signature)}
                     />
                   </div>
-                  :                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block min-w-0 text-xs"><RequiredLabel>Nom du représentant</RequiredLabel>
-                      <input value={outsideCompanyName} onChange={(event) => setOutsideCompanyName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-                    </label>
-                    <label className="block min-w-0 text-xs"><OptionalLabel>Date de signature</OptionalLabel>
-                      <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-                    </label>
-                    <button onClick={() => void recordExternalCommercialSignature(selected, "company", outsideCompanyName)} className="min-h-9 w-fit border px-3 text-xs">Consigner signature entreprise hors app</button>
-                  </div>}
+                  : <p className="text-xs text-[#73786f]">Le document est prêt à être imprimé et signé sur papier. Aucune signature n’est à consigner dans l’application.</p>}
               </>;
             })()}
-            <p className="text-[11px] leading-relaxed text-[#73786f]">Les signatures dessinées ou déclarées et les noms sont conservés sans vérification d’identité ni de consentement.</p>
+            <p className="text-[11px] leading-relaxed text-[#73786f]">Une signature dessinée dans l’application est conservée sans vérification d’identité. Les signatures papier ne sont pas enregistrées ici.</p>
           </section>}
           {!selected.archived_at && !editingDraft &&
             ((selected.document_type === "contract" && ["pending_signature", "partially_signed"].includes(selected.status)) ||
@@ -4609,7 +4504,7 @@ function CommercialDocuments({ run }: {
                     <legend className="mb-2 text-xs text-[#73786f]"><OptionalLabel>Mode de signature du client</OptionalLabel></legend>
                     <label className="flex min-h-11 cursor-pointer items-center gap-2 border p-3 text-xs">
                       <input type="radio" name={`client-signature-${selected.id}`} checked={clientSignatureMode === "outside_app"} onChange={() => setClientSignatureMode("outside_app")} />
-                      Signature hors application
+                      Signature papier (par défaut)
                     </label>
                     <label className="flex min-h-11 cursor-pointer items-center gap-2 border p-3 text-xs">
                       <input type="radio" name={`client-signature-${selected.id}`} checked={clientSignatureMode === "link"} onChange={() => setClientSignatureMode("link")} />
@@ -4617,19 +4512,7 @@ function CommercialDocuments({ run }: {
                     </label>
                   </fieldset>
                   {clientSignatureMode === "outside_app"
-                    ? <div className="grid gap-3 sm:grid-cols-2">
-                      {selected.document_type === "contract"
-                        ? <p className="text-xs">Client : <strong>{outsideClientName}</strong></p>
-                        : <label className="block min-w-0 text-xs"><RequiredLabel>Nom du client</RequiredLabel>
-                          <input value={outsideClientName} onChange={(event) => setOutsideClientName(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-                        </label>}
-                      <label className="block min-w-0 text-xs"><OptionalLabel>Date de signature</OptionalLabel>
-                        <input type="date" value={outsideSignedDate} onChange={(event) => setOutsideSignedDate(event.target.value)} className="mt-1 h-9 w-full border bg-white px-2 text-xs dark:bg-[#171d18]" />
-                      </label>
-                      <button onClick={() => void (selected.document_type === "contract"
-                        ? recordExternalClientSignature(selected)
-                        : recordExternalCommercialSignature(selected, "client", outsideClientName))} className="min-h-9 w-fit border px-3 text-xs">Consigner signature client hors app</button>
-                    </div>
+                    ? <p className="text-xs text-[#73786f]">Le document est prêt à être imprimé et signé par le client. Aucune signature n’est à consigner dans l’application.</p>
                     : <div className="space-y-2">
                       {!signingLink
                         ? <button disabled={signingLinkBusy} onClick={() => void createClientSigningLink(selected)} className="min-h-10 border border-[#c6d1c7] px-3 text-xs disabled:opacity-50">{signingLinkBusy ? "Création…" : "Créer le lien client"}</button>
@@ -5159,11 +5042,8 @@ function Invoices({
               documentId={selectedInvoice.id}
               number={selectedInvoice.number}
               signerName={selectedInvoice.company?.manager || selectedInvoice.company?.name || "Représentant de l’entreprise"}
-              clientSignerName={selectedInvoice.customer.name}
               configuredFilename={selectedInvoice.company?.signature}
               signatures={selectedInvoice.signatures}
-              canRecordCompanyExternal={!["Annulée", "Rectifiée"].includes(selectedInvoice.status) && !selectedInvoice.correctedByNumber}
-              canRecordClientExternal={!["Annulée", "Rectifiée"].includes(selectedInvoice.status) && !selectedInvoice.correctedByNumber}
               locked={Boolean(selectedInvoice.signatures?.some((item) => item.role === "client" && Boolean(item.active)))}
               canManage={canDelete}
               canCreateLink={selectedInvoice.status !== "Annulée" && selectedInvoice.status !== "Rectifiée" && !selectedInvoice.correctedByNumber}
