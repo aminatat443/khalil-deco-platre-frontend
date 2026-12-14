@@ -457,6 +457,7 @@ function Admin() {
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("");
   const [initialQuoteId, setInitialQuoteId] = useState<number | null>(null);
   const [initialInvoiceId, setInitialInvoiceId] = useState<number | null>(null);
+  const [initialCommercialDocumentId, setInitialCommercialDocumentId] = useState<number | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [newQuoteBannerDismissed, setNewQuoteBannerDismissed] = useState(false);
   const mobileNavListRef = useRef<HTMLElement | null>(null);
@@ -602,14 +603,16 @@ function Admin() {
     };
   }, [user]);
 
-  const navigateAdmin = (nextTab: Tab, filter = "", quoteId: number | null = null, invoiceId: number | null = null) => {
+  const navigateAdmin = (nextTab: Tab, filter = "", quoteId: number | null = null, invoiceId: number | null = null, commercialDocumentId: number | null = null) => {
     setTab(nextTab);
     setMobileNav(false);
     if (nextTab === "quotes") setQuoteStatusFilter(filter);
     if (nextTab === "invoices") setInvoiceStatusFilter(filter);
     setInitialQuoteId(nextTab === "quotes" ? quoteId : null);
     setInitialInvoiceId(nextTab === "invoices" ? invoiceId : null);
+    setInitialCommercialDocumentId(nextTab === "commercialDocuments" ? commercialDocumentId : null);
   };
+  const clearInitialCommercialDocument = useCallback(() => setInitialCommercialDocumentId(null), []);
 
   useEffect(() => {
     if (!checking) return;
@@ -811,6 +814,8 @@ function Admin() {
       clearInitialQuote={() => setInitialQuoteId(null)}
       initialInvoiceId={initialInvoiceId}
       clearInitialInvoice={() => setInitialInvoiceId(null)}
+      initialCommercialDocumentId={initialCommercialDocumentId}
+      clearInitialCommercialDocument={clearInitialCommercialDocument}
       newQuoteBannerDismissed={newQuoteBannerDismissed}
       dismissNewQuoteBanner={() => setNewQuoteBannerDismissed(true)}
     />
@@ -969,6 +974,8 @@ function AdminContent({
   clearInitialQuote,
   initialInvoiceId,
   clearInitialInvoice,
+  initialCommercialDocumentId,
+  clearInitialCommercialDocument,
   newQuoteBannerDismissed,
   dismissNewQuoteBanner,
 }: {
@@ -976,22 +983,28 @@ function AdminContent({
   user: User;
   run: (action: () => Promise<unknown>, success?: string) => Promise<void>;
   busy: boolean;
-  onNavigate: (tab: Tab, filter?: string, quoteId?: number | null, invoiceId?: number | null) => void;
+  onNavigate: (tab: Tab, filter?: string, quoteId?: number | null, invoiceId?: number | null, commercialDocumentId?: number | null) => void;
   quoteStatusFilter: string;
   invoiceStatusFilter: string;
   initialQuoteId: number | null;
   clearInitialQuote: () => void;
   initialInvoiceId: number | null;
   clearInitialInvoice: () => void;
+  initialCommercialDocumentId: number | null;
+  clearInitialCommercialDocument: () => void;
   newQuoteBannerDismissed: boolean;
   dismissNewQuoteBanner: () => void;
 }) {
   if (tab === "overview") return <Overview onNavigate={onNavigate} permissions={user.permissions ?? []} userName={user.name} newQuoteBannerDismissed={newQuoteBannerDismissed} dismissNewQuoteBanner={dismissNewQuoteBanner} />;
   if (tab === "quotes") return <Quotes run={run} onNavigate={onNavigate} initialStatus={quoteStatusFilter} initialQuoteId={initialQuoteId} clearInitialQuote={clearInitialQuote} canCreate={(user.permissions ?? []).includes("quotes.edit")} />;
   if (tab === "invoices") return <Invoices run={run} initialStatus={invoiceStatusFilter} initialInvoiceId={initialInvoiceId} clearInitialInvoice={clearInitialInvoice} canDelete={(user.permissions ?? []).includes("invoices.edit")} />;
-  if (tab === "payments") return <Payments run={run} canCreate={(user.permissions ?? []).includes("payments.record")} canCreateReceipt={(user.permissions ?? []).includes("commercial_documents.manage")} />;
-  if (tab === "commercialDocuments") return <CommercialDocuments run={run} />;
-  if (tab === "clients") return <ClientsAdmin onNavigate={onNavigate} />;
+  if (tab === "payments") return <Payments run={run} canCreate={(user.permissions ?? []).includes("payments.record")} canCreateReceipt={(user.permissions ?? []).includes("commercial_documents.manage")} onReceiptCreated={(id) => onNavigate("commercialDocuments", "", null, null, id)} />;
+  if (tab === "commercialDocuments") return <CommercialDocuments run={run} initialDocumentId={initialCommercialDocumentId} clearInitialDocument={clearInitialCommercialDocument} />;
+  if (tab === "clients") return <ClientsAdmin
+    onNavigate={onNavigate}
+    canViewQuotes={(user.permissions ?? []).includes("requests.view")}
+    canOpenCommercialDocuments={(user.permissions ?? []).includes("commercial_documents.manage")}
+  />;
   if (tab === "users") return <UsersAdmin run={run} currentUser={user} />;
   if (tab === "sessions") return <SessionsAdmin run={run} />;
   if (tab === "reviews") return <ReviewsAdmin run={run} />;
@@ -2736,11 +2749,29 @@ function Status({ status }: { status: string }) {
   ].includes(status);
   return (
     <span
-      className={`inline-flex border px-2 py-1 text-[11px] font-medium ${green ? "border-[#cdded0] dark:border-[#31503a] bg-[#eef5ef] dark:bg-[#1f2c22] text-[#3f6948] dark:text-[#8fc79d]" : amber ? "border-[#ead7c4] dark:border-[#4a3d2c] bg-[#fbf2e8] dark:bg-[#2b241d] text-[#98643c] dark:text-[#d9b684]" : "border-[#dedfd9] dark:border-[#2b342c] bg-[#f3f3ef] dark:bg-[#20281f] text-[#656a63] dark:text-[#a8b1a6]"}`}
+      className={`inline-flex whitespace-nowrap border px-2 py-1 text-[11px] font-medium ${green ? "border-[#cdded0] dark:border-[#31503a] bg-[#eef5ef] dark:bg-[#1f2c22] text-[#3f6948] dark:text-[#8fc79d]" : amber ? "border-[#ead7c4] dark:border-[#4a3d2c] bg-[#fbf2e8] dark:bg-[#2b241d] text-[#98643c] dark:text-[#d9b684]" : "border-[#dedfd9] dark:border-[#2b342c] bg-[#f3f3ef] dark:bg-[#20281f] text-[#656a63] dark:text-[#a8b1a6]"}`}
     >
       {status}
     </span>
   );
+}
+
+type ClientDocumentReference = {
+  id: number;
+  kind: "quote" | "invoice" | "commercial";
+  label: string;
+  number: string;
+  status: string;
+  date: string;
+  amount?: number;
+};
+
+function clientIdentityKey(customer: { name?: string; phone?: string; whatsapp?: string; email?: string; address?: string }) {
+  const phone = (customer.whatsapp || customer.phone || "").replace(/\D/g, "");
+  const email = (customer.email || "").trim().toLowerCase();
+  const address = (customer.address || "").trim().toLowerCase();
+  const name = (customer.name || "").trim().toLowerCase();
+  return phone ? `phone:${phone}` : email ? `email:${email}` : `name:${name}|${address}`;
 }
 
 type ClientSummary = {
@@ -2749,14 +2780,21 @@ type ClientSummary = {
   invoiceCount: number;
   latestInvoice: Invoice;
   invoices: Invoice[];
+  documents: ClientDocumentReference[];
 };
 
 function ClientsAdmin({
   onNavigate,
+  canViewQuotes,
+  canOpenCommercialDocuments,
 }: {
-  onNavigate: (tab: Tab, filter?: string, quoteId?: number | null, invoiceId?: number | null) => void;
+  onNavigate: (tab: Tab, filter?: string, quoteId?: number | null, invoiceId?: number | null, commercialDocumentId?: number | null) => void;
+  canViewQuotes: boolean;
+  canOpenCommercialDocuments: boolean;
 }) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [commercialDocuments, setCommercialDocuments] = useState<CommercialDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -2765,13 +2803,21 @@ function ClientsAdmin({
     setLoading(true);
     setError("");
     try {
-      setInvoices(await api<Invoice[]>("/admin/invoices"));
+      const [nextInvoices, nextQuotes, activeDocuments, archivedDocuments] = await Promise.all([
+        api<Invoice[]>("/admin/invoices"),
+        canViewQuotes ? api<Quote[]>("/admin/quotes") : Promise.resolve([]),
+        api<CommercialDocument[]>("/admin/commercial-documents?archived=false"),
+        api<CommercialDocument[]>("/admin/commercial-documents?archived=true"),
+      ]);
+      setInvoices(nextInvoices);
+      setQuotes(nextQuotes);
+      setCommercialDocuments([...activeDocuments, ...archivedDocuments]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Impossible de charger les clients.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canViewQuotes]);
 
   useEffect(() => {
     void loadClients();
@@ -2789,14 +2835,7 @@ function ClientsAdmin({
       const name = customer.name.trim();
       if (!name) continue;
 
-      const phone = (customer.whatsapp || customer.phone || "").replace(/\D/g, "");
-      const email = (customer.email || "").trim().toLowerCase();
-      const address = (customer.address || "").trim().toLowerCase();
-      const key = phone
-        ? `phone:${phone}`
-        : email
-          ? `email:${email}`
-          : `name:${name.toLowerCase()}|${address}`;
+      const key = clientIdentityKey(customer);
       const existing = records.get(key);
       if (existing) {
         existing.invoiceCount += 1;
@@ -2811,11 +2850,43 @@ function ClientsAdmin({
         continue;
       }
 
-      records.set(key, { key, customer, invoiceCount: 1, latestInvoice: invoice, invoices: [invoice] });
+      records.set(key, { key, customer, invoiceCount: 1, latestInvoice: invoice, invoices: [invoice], documents: [] });
+    }
+
+    for (const client of records.values()) {
+      client.documents = [
+        ...client.invoices.map((invoice): ClientDocumentReference => ({
+          id: invoice.id,
+          kind: "invoice",
+          label: "Facture",
+          number: invoice.number,
+          status: invoice.status,
+          date: invoice.issued_at,
+          amount: invoice.totals.total,
+        })),
+        ...quotes.filter((quote) => clientIdentityKey(quote.customer) === client.key).map((quote): ClientDocumentReference => ({
+          id: quote.id,
+          kind: "quote",
+          label: "Devis",
+          number: quote.number,
+          status: quote.status,
+          date: quote.created_at,
+          amount: quote.totals.total,
+        })),
+        ...commercialDocuments.filter((document) => clientIdentityKey(document.customer) === client.key).map((document): ClientDocumentReference => ({
+          id: document.id,
+          kind: "commercial",
+          label: document.typeLabel,
+          number: document.number,
+          status: commercialDocumentStatusLabels[document.status],
+          date: document.created_at,
+          amount: document.snapshot?.payment?.amount ?? document.snapshot?.quote?.totals.total,
+        })),
+      ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
     }
 
     return [...records.values()].sort((a, b) => a.customer.name.localeCompare(b.customer.name, "fr"));
-  }, [invoices]);
+  }, [commercialDocuments, invoices, quotes]);
 
   const normalizedQuery = query.trim().toLowerCase();
   const visibleClients = clients.filter(({ customer }) =>
@@ -2903,7 +2974,7 @@ function ClientsAdmin({
               <p className="text-[10px] font-semibold tracking-[0.16em] text-[#a97850] dark:text-[#dcb487]">FICHE CLIENT</p>
               <DialogTitle className="font-heading text-2xl text-[#29352f] dark:text-[#e9ece6]">{selectedClient?.customer.name}</DialogTitle>
               <DialogDescription className="text-sm text-[#72766e] dark:text-[#aab3a8]">
-                Coordonnées et factures associées à ce client.
+                Coordonnées et documents associés à ce client.
               </DialogDescription>
             </DialogHeader>
             {selectedClient ? (
@@ -2924,30 +2995,35 @@ function ClientsAdmin({
                 </section>
                 <section>
                   <div className="mb-3 flex items-center justify-between gap-3 border-b border-[#e8e5de] dark:border-[#2b342c] pb-2">
-                    <h3 className="text-sm font-semibold">Factures associées</h3>
-                    <span className="text-xs text-[#72766e] dark:text-[#aab3a8]">{selectedClient.invoices.length}</span>
+                    <h3 className="text-sm font-semibold">Documents associés</h3>
+                    <span className="text-xs text-[#72766e] dark:text-[#aab3a8]">{selectedClient.documents.length}</span>
                   </div>
                   <div className="space-y-2">
-                    {selectedClient.invoices.map((invoice) => (
+                    {selectedClient.documents.map((document) => (
                       <button
-                        key={invoice.id}
+                        key={`${document.kind}-${document.id}`}
                         type="button"
-                        onClick={() => onNavigate("invoices", "", null, invoice.id)}
-                        className="flex w-full flex-wrap items-center justify-between gap-3 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] px-4 py-3 text-left transition hover:border-[#bacbbb] hover:dark:border-[#48624e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#48624e]"
+                        disabled={(document.kind === "quote" && !canViewQuotes) || (document.kind === "commercial" && !canOpenCommercialDocuments)}
+                        onClick={() => {
+                          if (document.kind === "quote") onNavigate("quotes", "", document.id);
+                          else if (document.kind === "invoice") onNavigate("invoices", "", null, document.id);
+                          else onNavigate("commercialDocuments", "", null, null, document.id);
+                        }}
+                        className="flex w-full flex-wrap items-center justify-between gap-3 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] px-4 py-3 text-left transition hover:border-[#bacbbb] hover:dark:border-[#48624e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#48624e] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold">{invoice.number}</span>
+                          <span className="block text-sm font-semibold">{document.label} · {document.number}</span>
                           <span className="mt-1 block text-xs text-[#72766e] dark:text-[#aab3a8]">
-                            {new Date(invoice.issued_at).toLocaleDateString("fr-FR")}
+                            {new Date(document.date).toLocaleDateString("fr-FR")} · {document.status}
                           </span>
                         </span>
                         <span className="flex items-center gap-2">
-                          <Status status={invoice.status} />
-                          <span className="text-sm font-semibold">{formatCurrency(invoice.totals.total)}</span>
+                          {document.amount !== undefined && <span className="text-sm font-semibold">{formatCurrency(document.amount)}</span>}
                           <ChevronRight size={15} aria-hidden="true" />
                         </span>
                       </button>
                     ))}
+                    {!selectedClient.documents.length && <p className="text-sm text-[#72766e] dark:text-[#aab3a8]">Aucun document associé.</p>}
                   </div>
                 </section>
               </div>
@@ -3237,18 +3313,18 @@ function CommercialDetailsSummary({
   const signature = String(details.companySignatureImage || "");
   if (!rows.length && !signature && !clientSignature) return null;
   return <section className="space-y-3 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
-    <h3 className="font-semibold">Informations du document</h3>
+    <h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">INFORMATIONS DU DOCUMENT</h3>
     <dl className="grid gap-3 sm:grid-cols-2">
       {rows.map((row) => <div key={row.key}>
-        <dt className="text-xs text-[#73786f]">{row.label}</dt>
+        <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#a97850] dark:text-[#dcb487]">{row.label}</dt>
         <dd className="mt-1 whitespace-pre-wrap font-medium">{row.value}</dd>
       </div>)}
       {signature && <div>
-        <dt className="text-xs text-[#73786f]">Signature visuelle de l’entreprise</dt>
+        <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#a97850] dark:text-[#dcb487]">Signature visuelle de l’entreprise</dt>
         <dd className="mt-1"><img src={signature} alt="Signature visuelle de l’entreprise" className="h-14 max-w-48 border border-[#e8e5de] bg-white p-1 object-contain" /></dd>
       </div>}
       {clientSignature && <div>
-        <dt className="text-xs text-[#73786f]">Signature visuelle du client</dt>
+        <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#a97850] dark:text-[#dcb487]">Signature visuelle du client</dt>
         <dd className="mt-1"><img src={clientSignature} alt="Signature visuelle du client" className="h-14 max-w-48 border border-[#e8e5de] bg-white p-1 object-contain" /></dd>
       </div>}
     </dl>
@@ -3404,7 +3480,7 @@ function HandoverItemsSummary({ details }: { details: CommercialDocumentDetails 
   const items = getHandoverItems(details);
   if (!items.length) return null;
   return <section className="space-y-2 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
-    <h3 className="font-semibold">Éléments remis</h3>
+    <h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">ÉLÉMENTS REMIS</h3>
     <ul className="divide-y divide-[#efede7] dark:divide-[#262e27]">
       {items.map((item, index) => <li key={`${index}-${item.label}`} className="py-2">
         <p className="font-medium">{item.label} · Quantité : {item.quantity}</p>
@@ -3636,7 +3712,7 @@ function DocumentSignatureControls({
   return <section className="mx-5 space-y-4 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4 sm:mx-7">
     <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">Par défaut, le document est prévu pour une signature sur papier, sans consignation dans l’application. Vous pouvez choisir une signature dans l’application ou un lien en ligne.</p></div>
     <div className="grid gap-4 sm:grid-cols-2">
-      {signaturePolicy.company === "required" || companyRecord ? <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
+      {signaturePolicy.company !== "none" || companyRecord ? <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">Signature de l’entreprise</p>
         {companyImage
           ? <img src={companyImage} alt="Signature enregistrée de l’entreprise" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />
@@ -3654,7 +3730,7 @@ function DocumentSignatureControls({
         </>}
         {locked && <p className="text-xs text-[#73786f]">La version signée est verrouillée.</p>}
       </div> : null}
-      {signaturePolicy.client === "required" || clientRecord ? <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
+      {signaturePolicy.client !== "none" || clientRecord ? <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">{kind === "quote" ? "Acceptation du devis par le client" : "Accusé de réception de la facture"}</p>
         {clientRecord
           ? <div className="space-y-2 text-xs"><p>{clientRecord.signature_method === "outside_app" ? "Signé hors application par" : "Signé par"} <strong>{clientRecord.signer_name}</strong>{clientRecord.signature_method === "outside_app" ? `${clientRecord.signed_at ? ` · date déclarée le ${new Date(clientRecord.signed_at).toLocaleString("fr-FR")}` : ""} · consigné le ${new Date(clientRecord.recorded_at).toLocaleString("fr-FR")}` : ` · ${new Date(clientRecord.signed_at || clientRecord.recorded_at).toLocaleString("fr-FR")}`}</p>{clientImage && <img src={clientImage} alt="Signature enregistrée du client" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />}{kind === "invoice" && <p className="text-[#73786f]">La signature confirme la réception et ne modifie pas le paiement.</p>}</div>
@@ -3681,8 +3757,10 @@ function DocumentSignatureControls({
   </section>;
 }
 
-function CommercialDocuments({ run }: {
+function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
   run: (action: () => Promise<unknown>, success?: string) => Promise<void>;
+  initialDocumentId: number | null;
+  clearInitialDocument: () => void;
 }) {
   const confirm = useConfirm();
   const [items, setItems] = useState<CommercialDocument[]>([]);
@@ -3715,6 +3793,7 @@ function CommercialDocuments({ run }: {
   const [notes, setNotes] = useState("");
   const [receptionItems, setReceptionItems] = useState<ReceptionItemAssessment[]>([]);
   const [affectedItems, setAffectedItems] = useState<string[]>([]);
+  const [reservationFormOpen, setReservationFormOpen] = useState(false);
   const [reservationDescription, setReservationDescription] = useState("");
   const [reservationDueAt, setReservationDueAt] = useState("");
   const [reservationFollowUpAt, setReservationFollowUpAt] = useState("");
@@ -3768,6 +3847,14 @@ function CommercialDocuments({ run }: {
     void refresh().catch((error) => toast.error(error instanceof Error ? error.message : "Documents indisponibles."))
       .finally(() => setLoading(false));
   }, [refresh]);
+  useEffect(() => {
+    if (!initialDocumentId) return;
+    setEditingDraft(false);
+    void api<CommercialDocument>(`/admin/commercial-documents/${initialDocumentId}`)
+      .then(setSelected)
+      .catch((reason: unknown) => toast.error(reason instanceof Error ? reason.message : "Impossible d'ouvrir le reçu créé."))
+      .finally(clearInitialDocument);
+  }, [initialDocumentId, clearInitialDocument]);
   useEffect(() => {
     setCompanySignature("");
     setSigningLink(null);
@@ -3880,6 +3967,7 @@ function CommercialDocuments({ run }: {
     setReservationDescription("");
     setReservationDueAt("");
     setReservationFollowUpAt("");
+    setReservationFormOpen(false);
   };
   const removeDraftReservation = (index: number) => {
     const next = reservationDrafts.filter((_, currentIndex) => currentIndex !== index);
@@ -3912,6 +4000,7 @@ function CommercialDocuments({ run }: {
     setReservationDescription("");
     setReservationDueAt("");
     setReservationFollowUpAt("");
+    setReservationFormOpen(false);
     setReceptionItems([]);
     setAffectedItems([]);
     setCreateStep(0);
@@ -4356,6 +4445,7 @@ function CommercialDocuments({ run }: {
               setType(next);
               setReservations(next === "reception" ? "Aucune réserve" : "");
               setReservationDrafts([]);
+              setReservationFormOpen(false);
               setReservationDescription("");
               setReservationDueAt("");
               setReservationFollowUpAt("");
@@ -4448,18 +4538,25 @@ function CommercialDocuments({ run }: {
               <h3 className="text-sm font-semibold">Réserves</h3>
               <p className="mt-1 text-xs text-[#73786f]">Ajoutez chaque réserve avec son échéance et sa date de suivi dès la création.</p>
             </div>
-            <label className="block text-xs"><RequiredLabel>Description de la réserve</RequiredLabel>
-              <textarea value={reservationDescription} onChange={(event) => setReservationDescription(event.target.value)} className="mt-1 min-h-16 w-full border border-[#dedbd3] bg-white px-3 py-2 text-sm dark:border-[#333d34] dark:bg-[#171d18]" />
-            </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs"><OptionalLabel>Échéance</OptionalLabel>
-                <input type="date" value={reservationDueAt} onChange={(event) => setReservationDueAt(event.target.value)} className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 py-2 dark:border-[#333d34] dark:bg-[#171d18]" />
-              </label>
-              <label className="block text-xs"><OptionalLabel>Suivi</OptionalLabel>
-                <input type="date" value={reservationFollowUpAt} onChange={(event) => setReservationFollowUpAt(event.target.value)} className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 py-2 dark:border-[#333d34] dark:bg-[#171d18]" />
-              </label>
-            </div>
-            <button type="button" disabled={reservationDescription.trim().length < 2} onClick={addDraftReservation} className="min-h-10 border border-[#c6d1c7] px-3 text-sm disabled:opacity-50">Ajouter cette réserve</button>
+            {!reservationFormOpen
+              ? <button type="button" onClick={() => setReservationFormOpen(true)} className="inline-flex min-h-10 items-center gap-2 border border-[#c6d1c7] px-3 text-sm"><Plus size={15} />Ajouter une réserve</button>
+              : <div className="space-y-3 border border-dashed border-[#c6d1c7] p-3">
+                <label className="block text-xs"><RequiredLabel>Description de la réserve</RequiredLabel>
+                  <textarea autoFocus value={reservationDescription} onChange={(event) => setReservationDescription(event.target.value)} className="mt-1 min-h-16 w-full border border-[#dedbd3] bg-white px-3 py-2 text-sm dark:border-[#333d34] dark:bg-[#171d18]" />
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs"><OptionalLabel>Échéance</OptionalLabel>
+                    <input type="date" value={reservationDueAt} onChange={(event) => setReservationDueAt(event.target.value)} className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 py-2 dark:border-[#333d34] dark:bg-[#171d18]" />
+                  </label>
+                  <label className="block text-xs"><OptionalLabel>Suivi</OptionalLabel>
+                    <input type="date" value={reservationFollowUpAt} onChange={(event) => setReservationFollowUpAt(event.target.value)} className="mt-1 min-h-10 w-full border border-[#dedbd3] bg-white px-3 py-2 dark:border-[#333d34] dark:bg-[#171d18]" />
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={reservationDescription.trim().length < 2} onClick={addDraftReservation} className="min-h-10 border border-[#c6d1c7] px-3 text-sm disabled:opacity-50">Ajouter cette réserve</button>
+                  <button type="button" onClick={() => { setReservationFormOpen(false); setReservationDescription(""); setReservationDueAt(""); setReservationFollowUpAt(""); }} className="min-h-10 border px-3 text-sm">Annuler</button>
+                </div>
+              </div>}
             {reservationDrafts.length
               ? <div className="space-y-2 border-t pt-3">
                 {reservationDrafts.map((reservation, index) => <div key={`${reservation.description}-${index}`} className="flex items-start justify-between gap-3 border bg-[#fbfaf7] p-3 text-xs dark:bg-[#171d18]">
@@ -4517,20 +4614,20 @@ function CommercialDocuments({ run }: {
       <DialogContent ref={selectedModalScroll.dialogRef} onScrollCapture={selectedModalScroll.rememberScrollPosition} onInteractOutside={keepDialogAroundShareTray} footer={selectedActionFooter} scrollClassName="flex-1 gap-0 overflow-x-hidden" className="flex max-h-[92dvh] min-h-0 w-[calc(100vw-1rem)] max-w-2xl min-w-0 flex-col overflow-hidden border-[#e8e5de] bg-[#fbfaf7] dark:border-[#2b342c] dark:bg-[#171d18]">
         {selected && <><DialogHeader><DialogTitle className="font-heading text-2xl">{selected.typeLabel} · {selected.number}</DialogTitle><DialogDescription>{selected.customer.name} · Devis {selected.quoteNumber} · {commercialDocumentStatusLabels[selected.status]}</DialogDescription></DialogHeader>
           <section className="space-y-2 border bg-white p-4 text-sm dark:bg-[#1b221c]">
-            <p><b>Projet :</b> {selectedQuoteDetails?.project.location || "—"}</p>
-            <p><b>Devis :</b> {selectedQuoteDetails ? formatCurrency(selectedQuoteDetails.totals.total) : "—"}</p>
-            {selected.invoiceNumber && <p><b>Facture :</b> {selected.invoiceNumber}</p>}
+            <p><b className="text-[#a97850] dark:text-[#dcb487]">Projet :</b> {selectedQuoteDetails?.project.location || "—"}</p>
+            <p><b className="text-[#a97850] dark:text-[#dcb487]">Devis :</b> {selectedQuoteDetails ? formatCurrency(selectedQuoteDetails.totals.total) : "—"}</p>
+            {selected.invoiceNumber && <p><b className="text-[#a97850] dark:text-[#dcb487]">Facture :</b> {selected.invoiceNumber}</p>}
             {selected.snapshot?.payment && <div className="space-y-1 border-t pt-2">
-              <p><b>Montant reçu :</b> {formatCurrency(selected.snapshot.payment.amount)}</p>
-              <p><b>Montant en lettres :</b> {selected.snapshot.payment.amountInWords}</p>
-              <p><b>Total {selected.invoiceNumber ? "facture" : "devis"} / payé / solde :</b> {formatCurrency(selected.snapshot.payment.invoiceTotal)} / {formatCurrency(selected.snapshot.payment.totalPaid)} / {formatCurrency(selected.snapshot.payment.balance)}</p>
+              <p><b className="text-[#a97850] dark:text-[#dcb487]">Montant reçu :</b> {formatCurrency(selected.snapshot.payment.amount)}</p>
+              <p><b className="text-[#a97850] dark:text-[#dcb487]">Montant en lettres :</b> {selected.snapshot.payment.amountInWords}</p>
+              <p><b className="text-[#a97850] dark:text-[#dcb487]">Total {selected.invoiceNumber ? "facture" : "devis"} / payé / solde :</b> {formatCurrency(selected.snapshot.payment.invoiceTotal)} / {formatCurrency(selected.snapshot.payment.totalPaid)} / {formatCurrency(selected.snapshot.payment.balance)}</p>
             </div>}
-            {selected.document_type === "reception" && <p><b>Réserves :</b> {selected.reservations || "—"}</p>}
-            {selected.notes && <p><b>Observations :</b> {selected.notes}</p>}
-            {selected.status === "signed" && <p className="border-t pt-2"><b>Signatures :</b> document finalisé le {selected.signed_at ? new Date(selected.signed_at).toLocaleString("fr-FR") : "—"} par {selected.signed_by_name || "—"}.</p>}
+            {selected.document_type === "reception" && <p><b className="text-[#a97850] dark:text-[#dcb487]">Réserves :</b> {selected.reservations || "—"}</p>}
+            {selected.notes && <p><b className="text-[#a97850] dark:text-[#dcb487]">Observations :</b> {selected.notes}</p>}
+            {selected.status === "signed" && <p className="border-t pt-2"><b className="text-[#a97850] dark:text-[#dcb487]">Signatures :</b> document finalisé le {selected.signed_at ? new Date(selected.signed_at).toLocaleString("fr-FR") : "—"} par {selected.signed_by_name || "—"}.</p>}
           </section>
             {selected.signatureRecords?.some((signature) => signature.signature_method !== "outside_app" && signature.signature_asset_id) && <section className="space-y-2 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
-            <h3 className="font-semibold">Traçabilité des signatures</h3>
+            <h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">TRAÇABILITÉ DES SIGNATURES</h3>
               {selected.signatureRecords?.filter((signature) => signature.signature_method !== "outside_app" && signature.signature_asset_id).map((signature) => <p key={`${signature.role}-${signature.contract_version}`}>
                 <b>{signature.role_label} :</b> signature manuscrite enregistrée par {signature.signer_name} le {new Date(signature.signed_at || signature.recorded_at).toLocaleString("fr-FR")}
               {signature.recorded_by_name ? ` par ${signature.recorded_by_name}` : ""}
@@ -4546,7 +4643,7 @@ function CommercialDocuments({ run }: {
           {selected.status === "draft" && !selected.archived_at && !editingDraft && selectedSignaturePolicy &&
             (selectedSignaturePolicy.client === "required" || selectedSignaturePolicy.company === "required") && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
             <div>
-              <h3 className="font-semibold">Zones de signature</h3>
+              <h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">ZONES DE SIGNATURE</h3>
               <p className="mt-1 text-xs text-[#73786f]">Les signatures ne sont jamais ajoutées automatiquement. Le brouillon peut être conservé en attente de signature.</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -4589,7 +4686,7 @@ function CommercialDocuments({ run }: {
           </div>}
           {canCollectSelectedSignatures && selectedSignaturePolicy?.company === "required" && !hasActualDocumentSignature(selected, "company") && <section className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
-              <div><h3 className="text-sm font-semibold">{signatureRoleLabel(selected, "company")} · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">Aucune signature n’est ajoutée automatiquement. Vous pouvez signer dans l’application ou utiliser la copie papier.</p></div>
+              <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">{signatureRoleLabel(selected, "company")} · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">Aucune signature n’est ajoutée automatiquement. Vous pouvez signer dans l’application ou utiliser la copie papier.</p></div>
             </div>
             {(() => {
               const companyRecord = selected.signatureRecords?.find((signature) => signature.role === "company" && signature.signature_method !== "outside_app" && signature.signature_asset_id);
@@ -4628,7 +4725,7 @@ function CommercialDocuments({ run }: {
             <p className="text-[11px] leading-relaxed text-[#73786f]">Une signature dessinée dans l’application est conservée sans vérification d’identité. Les signatures papier ne sont pas enregistrées ici.</p>
           </section>}
           {canCollectSelectedSignatures && selectedSignaturePolicy?.client === "required" && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
-              <h3 className="text-sm font-semibold">Signature du {signatureRoleLabel(selected, "client").toLowerCase()}</h3>
+              <h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">Signature du {signatureRoleLabel(selected, "client").toLowerCase()}</h3>
               {(() => {
                 const clientRecord = selected.signatureRecords?.find((signature) => signature.role === "client" && signature.signature_method !== "outside_app" && signature.signature_asset_id);
                 if (clientRecord) return <p className="text-sm">Signature de {clientRecord.signer_name} déjà enregistrée.</p>;
@@ -4646,7 +4743,7 @@ function CommercialDocuments({ run }: {
               })()}
             </section>}
           {selected.document_type === "reception" && !selected.archived_at && (selected.status !== "draft" || editingDraft) && <section className="space-y-3 border border-[#e8e5de] p-4 dark:border-[#2b342c]">
-            <h3 className="text-sm font-semibold">Réserves et corrections</h3>
+            <h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">RÉSERVES ET CORRECTIONS</h3>
             <label className="block text-xs"><RequiredLabel>Description de la réserve</RequiredLabel>
               <input value={reservationDescription} onChange={(event) => setReservationDescription(event.target.value)} placeholder="Décrire une réserve" className="mt-1 min-h-10 w-full border bg-white px-3 py-2 text-sm dark:bg-[#1b221c]" />
             </label>
@@ -4679,7 +4776,7 @@ function CommercialDocuments({ run }: {
           </section>}
           {selected.parent_document_id && <p className="text-xs">Avenant du document #{selected.parent_document_id} · {selected.amendment_reason}</p>}
           {selected.printed_at && <p className="text-xs"><b>Imprimé le</b> {new Date(selected.printed_at).toLocaleString("fr-FR")}</p>}
-          <section><h3 className="mb-2 text-sm font-semibold">Historique, versions et preuves PDF</h3><div className="space-y-2 text-xs">{selected.versions?.map((version) => <p key={version.version}>Version {version.version} · {new Date(version.created_at).toLocaleString("fr-FR")}</p>)}{selected.artifacts?.map((artifact) => <div key={artifact.id} className="flex flex-wrap items-center gap-2 border-t pt-2"><span>{artifact.artifact_type} · {artifact.filename} · SHA-256 {artifact.sha256.slice(0, 16)}…</span>{artifact.artifact_type !== "signed" && <button onClick={() => void downloadArtifact(artifact.id, artifact.filename)} className="border px-2 py-1">Télécharger l’archive</button>}<button onClick={() => void verifyArtifact(artifact.id)} className="border px-2 py-1">Vérifier</button></div>)}{selected.history?.map((entry, index) => <p key={`${entry.action}-${index}`}>{entry.action} · {new Date(entry.created_at).toLocaleString("fr-FR")}</p>)}</div></section>
+          <section><h3 className="mb-2 text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">HISTORIQUE, VERSIONS ET PREUVES PDF</h3><div className="space-y-2 text-xs">{selected.versions?.map((version) => <p key={version.version}>Version {version.version} · {new Date(version.created_at).toLocaleString("fr-FR")}</p>)}{selected.artifacts?.map((artifact) => <div key={artifact.id} className="flex flex-wrap items-center gap-2 border-t pt-2"><span>{artifact.artifact_type} · {artifact.filename} · SHA-256 {artifact.sha256.slice(0, 16)}…</span>{artifact.artifact_type !== "signed" && <button onClick={() => void downloadArtifact(artifact.id, artifact.filename)} className="border px-2 py-1">Télécharger l’archive</button>}<button onClick={() => void verifyArtifact(artifact.id)} className="border px-2 py-1">Vérifier</button></div>)}{selected.history?.map((entry, index) => <p key={`${entry.action}-${index}`}>{entry.action} · {new Date(entry.created_at).toLocaleString("fr-FR")}</p>)}</div></section>
         </>}
       </DialogContent>
     </Dialog>
@@ -4698,12 +4795,10 @@ function CommercialDocuments({ run }: {
         </div>
       </DialogContent>
     </Dialog>
-    <Dialog open={Boolean(pdfPreview)} onOpenChange={(open) => { if (!open) closePdfPreview(); }}>
-      <DialogContent className="flex h-[92dvh] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-5xl flex-col overflow-hidden border-0 bg-[#303436] p-0 text-white">
-        <DialogHeader className="shrink-0 border-b border-white/10 px-4 py-3 pr-14"><DialogTitle className="text-sm">{pdfPreview?.filename}</DialogTitle></DialogHeader>
-        {pdfPreview && <PdfDocumentViewer url={pdfPreview.url} />}
-      </DialogContent>
-    </Dialog>
+    <PdfPreviewModal
+      preview={pdfPreview ? { url: pdfPreview.url, fileName: pdfPreview.filename } : null}
+      onClose={closePdfPreview}
+    />
   </>;
 }
 
@@ -4731,10 +4826,12 @@ function Payments({
   run,
   canCreate,
   canCreateReceipt,
+  onReceiptCreated,
 }: {
   run: (action: () => Promise<unknown>, success?: string) => Promise<void>;
   canCreate: boolean;
   canCreateReceipt: boolean;
+  onReceiptCreated: (documentId: number) => void;
 }) {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [quotes, setQuotes] = useState<PaymentQuote[]>([]);
@@ -4791,7 +4888,7 @@ function Payments({
   const createReceipt = async (payment: PaymentRecord) => {
     if (!canCreateReceipt || payment.hasReceipt) return;
     await run(async () => {
-      await api("/admin/commercial-documents", {
+      const document = await api<CommercialDocument>("/admin/commercial-documents", {
         method: "POST",
         body: JSON.stringify({
           type: "payment",
@@ -4801,7 +4898,7 @@ function Payments({
         }),
       });
       setSelectedPayment(null);
-      await refresh();
+      onReceiptCreated(document.id);
     }, "Reçu de paiement créé.");
   };
 
@@ -4958,6 +5055,9 @@ function Invoices({
         method: "POST",
         body: JSON.stringify({ amount: Number(amount), method, reference }),
       });
+      if (selectedInvoice?.id === paymentFor.id) {
+        setSelectedInvoice(await api<Invoice>(`/admin/invoices/${paymentFor.id}`));
+      }
       setPaymentFor(null);
       setAmount("");
       await refresh();
@@ -5233,6 +5333,7 @@ function Invoices({
                       {invoice.remaining > 0 &&
                         !["Annulée", "Rectifiée"].includes(invoice.status) && (
                           <button type="button"
+                            disabled={(document.kind === "quote" && !canViewQuotes) || (document.kind === "commercial" && !canOpenCommercialDocuments)}
                             onClick={() => {
                               setPaymentFor(invoice);
                               setAmount(String(invoice.remaining));
@@ -5405,7 +5506,7 @@ type SettingsValue = string | number | boolean | SignaturePolicies;
 
 const defaultSignaturePolicies: SignaturePolicies = {
   quote: { client: "recommended", company: "recommended" },
-  invoice: { client: "none", company: "none" },
+  invoice: { client: "optional", company: "optional" },
   contract: { client: "required", company: "required" },
   payment: { client: "optional", company: "required" },
   reception: { client: "required", company: "required" },
