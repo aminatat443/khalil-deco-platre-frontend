@@ -989,7 +989,7 @@ function AdminContent({
   if (tab === "overview") return <Overview onNavigate={onNavigate} permissions={user.permissions ?? []} userName={user.name} newQuoteBannerDismissed={newQuoteBannerDismissed} dismissNewQuoteBanner={dismissNewQuoteBanner} />;
   if (tab === "quotes") return <Quotes run={run} onNavigate={onNavigate} initialStatus={quoteStatusFilter} initialQuoteId={initialQuoteId} clearInitialQuote={clearInitialQuote} canCreate={(user.permissions ?? []).includes("quotes.edit")} />;
   if (tab === "invoices") return <Invoices run={run} initialStatus={invoiceStatusFilter} initialInvoiceId={initialInvoiceId} clearInitialInvoice={clearInitialInvoice} canDelete={(user.permissions ?? []).includes("invoices.edit")} />;
-  if (tab === "payments") return <Payments run={run} canCreate={(user.permissions ?? []).includes("payments.record")} />;
+  if (tab === "payments") return <Payments run={run} canCreate={(user.permissions ?? []).includes("payments.record")} canCreateReceipt={(user.permissions ?? []).includes("commercial_documents.manage")} />;
   if (tab === "commercialDocuments") return <CommercialDocuments run={run} />;
   if (tab === "clients") return <ClientsAdmin onNavigate={onNavigate} />;
   if (tab === "users") return <UsersAdmin run={run} currentUser={user} />;
@@ -3090,7 +3090,7 @@ const commercialDocumentFields: Record<CommercialDocument["document_type"], Comm
     { key: "companySignatory", label: "Nom du signataire entreprise" },
   ],
   reception: [
-    { key: "receptionDate", label: "Date de réception", kind: "date" },
+    { key: "receptionDate", label: "Date de réception", kind: "date", required: true },
     { key: "receivedBy", label: "Personne ayant reçu les travaux" },
     { key: "clientSignatory", label: "Nom du signataire client" },
     { key: "companySignatory", label: "Nom du signataire entreprise" },
@@ -3636,7 +3636,7 @@ function DocumentSignatureControls({
   return <section className="mx-5 space-y-4 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4 sm:mx-7">
     <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">Par défaut, le document est prévu pour une signature sur papier, sans consignation dans l’application. Vous pouvez choisir une signature dans l’application ou un lien en ligne.</p></div>
     <div className="grid gap-4 sm:grid-cols-2">
-      {signaturePolicy.company !== "none" && <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
+      {signaturePolicy.company === "required" || companyRecord ? <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">Signature de l’entreprise</p>
         {companyImage
           ? <img src={companyImage} alt="Signature enregistrée de l’entreprise" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />
@@ -3653,8 +3653,8 @@ function DocumentSignatureControls({
             : <SignatureCapture signerName={signerName} signature={signatureDraft} onChange={setSignatureDraft} onConfirm={(signature) => saveCompanySignature(signature)} />}
         </>}
         {locked && <p className="text-xs text-[#73786f]">La version signée est verrouillée.</p>}
-      </div>}
-      {signaturePolicy.client !== "none" && <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
+      </div> : null}
+      {signaturePolicy.client === "required" || clientRecord ? <div className="space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">{kind === "quote" ? "Acceptation du devis par le client" : "Accusé de réception de la facture"}</p>
         {clientRecord
           ? <div className="space-y-2 text-xs"><p>{clientRecord.signature_method === "outside_app" ? "Signé hors application par" : "Signé par"} <strong>{clientRecord.signer_name}</strong>{clientRecord.signature_method === "outside_app" ? `${clientRecord.signed_at ? ` · date déclarée le ${new Date(clientRecord.signed_at).toLocaleString("fr-FR")}` : ""} · consigné le ${new Date(clientRecord.recorded_at).toLocaleString("fr-FR")}` : ` · ${new Date(clientRecord.signed_at || clientRecord.recorded_at).toLocaleString("fr-FR")}`}</p>{clientImage && <img src={clientImage} alt="Signature enregistrée du client" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />}{kind === "invoice" && <p className="text-[#73786f]">La signature confirme la réception et ne modifie pas le paiement.</p>}</div>
@@ -3676,7 +3676,7 @@ function DocumentSignatureControls({
               </>}
             </div>}
         </>}
-      </div>}
+      </div> : null}
     </div>
   </section>;
 }
@@ -3891,6 +3891,7 @@ function CommercialDocuments({ run }: {
       String(details.clientSignatory || "").trim() && String(details.companySignatory || "").trim() &&
       Number(details.depositAmount || 0) <= (selectedQuote?.totals.total || 0))
     : type === "payment" ? String(details.reason || "").trim().length >= 2
+      : type === "reception" ? Boolean(String(details.receptionDate || "").trim())
       : type === "handover" ? String(details.handoverDate || "").trim().length > 0 && getHandoverItems(details).length > 0 && getHandoverItems(details).every((item) => item.label.trim() && item.quantity.trim()) && String(details.recipientName || "").trim().length >= 2
         : type === "special_situation" ? String(details.observedAt || "").trim().length > 0 && String(details.situation || "").trim().length >= 3
           : type === "refusal" ? String(details.refusalDate || "").trim().length > 0 && String(details.refusalSituation || "").trim().length >= 3
@@ -4248,7 +4249,10 @@ function CommercialDocuments({ run }: {
           : <>
             <button onClick={() => setEditingDraft(true)} className="min-h-10 border px-3 text-xs">Modifier</button>
             <button
-              disabled={selected.document_type === "reception" && hasUnassessedReceptionItems(selected)}
+              disabled={selected.document_type === "reception" && (
+                hasUnassessedReceptionItems(selected) ||
+                !String(selected.details.receptionDate || "").trim()
+              )}
               onClick={() => void (selected.document_type === "contract" ? prepareClientSignature(selected) : finalize(selected))}
               className="min-h-10 bg-[#293b32] px-3 text-xs font-semibold text-white disabled:opacity-50"
             >{selected.document_type === "contract" ? "Préparer le contrat" : "Émettre"}</button>
@@ -4267,6 +4271,13 @@ function CommercialDocuments({ run }: {
         </>
         : !editingDraft && <button onClick={() => void archiveDocument(selected)} className="min-h-10 border px-3 text-xs">Archiver</button>}
     </div>
+    {selected.document_type === "reception" && selected.status === "draft" && !editingDraft &&
+      (hasUnassessedReceptionItems(selected) || !String(selected.details.receptionDate || "").trim()) && <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">
+        Pour émettre le procès-verbal, {[
+          !String(selected.details.receptionDate || "").trim() && "renseignez la date de réception",
+          hasUnassessedReceptionItems(selected) && "indiquez l’état de chaque prestation (elles sont encore « À contrôler »)",
+        ].filter(Boolean).join(" et ")}.
+      </p>}
     {signingLink && <button onClick={() => void copyClientSigningLink()} className="min-h-10 border px-3 text-xs">Copier le lien client</button>}
   </div>;
 
@@ -4533,7 +4544,7 @@ function CommercialDocuments({ run }: {
           {selected.document_type === "handover" && !editingDraft && <HandoverItemsSummary details={selected.details} />}
           {!editingDraft && <CommercialDetailsSummary type={selected.document_type} details={selected.details} clientSignature={clientSignaturePreview} />}
           {selected.status === "draft" && !selected.archived_at && !editingDraft && selectedSignaturePolicy &&
-            (selectedSignaturePolicy.client !== "none" || selectedSignaturePolicy.company !== "none") && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
+            (selectedSignaturePolicy.client === "required" || selectedSignaturePolicy.company === "required") && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c]">
             <div>
               <h3 className="font-semibold">Zones de signature</h3>
               <p className="mt-1 text-xs text-[#73786f]">Les signatures ne sont jamais ajoutées automatiquement. Le brouillon peut être conservé en attente de signature.</p>
@@ -4542,10 +4553,10 @@ function CommercialDocuments({ run }: {
               {[
                 { role: "company" as const, label: signatureRoleLabel(selected, "company"), name: selected.details.companySignatory || selected.customer.name, requirement: selectedSignaturePolicy.company },
                 { role: "client" as const, label: signatureRoleLabel(selected, "client"), name: selected.details.clientSignatory || selected.details.recipientName || selected.details.receivedBy || selected.customer.name, requirement: selectedSignaturePolicy.client },
-              ].filter((party) => party.requirement !== "none").map((party) => <div key={party.role} className="min-w-0 border border-dashed border-[#c6c8c0] p-3 dark:border-[#465047]">
+              ].filter((party) => party.requirement === "required").map((party) => <div key={party.role} className="min-w-0 border border-dashed border-[#c6c8c0] p-3 dark:border-[#465047]">
                 <p className="font-medium">{party.label}</p>
                 <p className="mt-1 truncate text-xs text-[#73786f]">{party.name}</p>
-                <p className="mt-1 text-[11px] text-[#73786f]">{party.requirement === "required" ? "Signature requise" : party.requirement === "recommended" ? "Signature recommandée" : "Signature facultative"}</p>
+                <p className="mt-1 text-[11px] text-[#73786f]">Signature requise</p>
               </div>)}
             </div>
           </section>}
@@ -4576,7 +4587,7 @@ function CommercialDocuments({ run }: {
             <label className="block text-sm"><OptionalLabel>Observations</OptionalLabel><textarea value={selected.notes} onChange={(event) => setSelected({ ...selected, notes: event.target.value })} className="mt-1 min-h-20 w-full border bg-white px-3 py-2 dark:bg-[#1b221c]" /></label>
             <CommercialDetailsFields type={selected.document_type} details={selected.details} onChange={(key, value) => setSelected({ ...selected, details: { ...selected.details, [key]: value } })} />
           </div>}
-          {canCollectSelectedSignatures && selectedSignaturePolicy?.company !== "none" && !hasActualDocumentSignature(selected, "company") && <section className="space-y-4">
+          {canCollectSelectedSignatures && selectedSignaturePolicy?.company === "required" && !hasActualDocumentSignature(selected, "company") && <section className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
               <div><h3 className="text-sm font-semibold">{signatureRoleLabel(selected, "company")} · {selected.number}</h3><p className="mt-1 text-xs text-[#73786f]">Aucune signature n’est ajoutée automatiquement. Vous pouvez signer dans l’application ou utiliser la copie papier.</p></div>
             </div>
@@ -4616,7 +4627,7 @@ function CommercialDocuments({ run }: {
             })()}
             <p className="text-[11px] leading-relaxed text-[#73786f]">Une signature dessinée dans l’application est conservée sans vérification d’identité. Les signatures papier ne sont pas enregistrées ici.</p>
           </section>}
-          {canCollectSelectedSignatures && selectedSignaturePolicy?.client !== "none" && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
+          {canCollectSelectedSignatures && selectedSignaturePolicy?.client === "required" && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
               <h3 className="text-sm font-semibold">Signature du {signatureRoleLabel(selected, "client").toLowerCase()}</h3>
               {(() => {
                 const clientRecord = selected.signatureRecords?.find((signature) => signature.role === "client" && signature.signature_method !== "outside_app" && signature.signature_asset_id);
@@ -4708,6 +4719,7 @@ type PaymentRecord = {
   reference?: string | null;
   paidAt: string;
   hasReceipt: boolean;
+  reason?: string;
 };
 type PaymentQuote = Quote & {
   paymentTotal: number;
@@ -4718,9 +4730,11 @@ type PaymentQuote = Quote & {
 function Payments({
   run,
   canCreate,
+  canCreateReceipt,
 }: {
   run: (action: () => Promise<unknown>, success?: string) => Promise<void>;
   canCreate: boolean;
+  canCreateReceipt: boolean;
 }) {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [quotes, setQuotes] = useState<PaymentQuote[]>([]);
@@ -4731,6 +4745,7 @@ function Payments({
   const [method, setMethod] = useState("Wave");
   const [reference, setReference] = useState("");
   const [paidAt, setPaidAt] = useState("");
+  const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(null);
   const refresh = useCallback(async () => {
     const result = await api<{ payments: PaymentRecord[]; quotes: PaymentQuote[] }>("/admin/payments");
     setPayments(result.payments);
@@ -4773,6 +4788,22 @@ function Payments({
       await refresh();
     }, "Paiement enregistré sur le devis.");
   };
+  const createReceipt = async (payment: PaymentRecord) => {
+    if (!canCreateReceipt || payment.hasReceipt) return;
+    await run(async () => {
+      await api("/admin/commercial-documents", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "payment",
+          quoteId: payment.quoteId,
+          paymentId: payment.id,
+          details: { reason: payment.reason || "Règlement" },
+        }),
+      });
+      setSelectedPayment(null);
+      await refresh();
+    }, "Reçu de paiement créé.");
+  };
 
   return <>
     <PageTitle
@@ -4806,21 +4837,51 @@ function Payments({
       <span className="text-sm text-[#73786f]">{payments.length} paiement{payments.length === 1 ? "" : "s"}</span>
     </div>
     <div className="overflow-x-auto border border-[#e8e5de] bg-white dark:border-[#2b342c] dark:bg-[#1b221c]">
-      <table className="w-full min-w-[760px] text-left text-sm">
-        <thead className="bg-[#f8f7f3] text-[11px] uppercase tracking-wider text-[#747971] dark:bg-[#1e261f]"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Client / devis</th><th className="px-4 py-3">Facture</th><th className="px-4 py-3">Mode / référence</th><th className="px-4 py-3 text-right">Montant</th><th className="px-4 py-3">Reçu</th></tr></thead>
+      <table className="w-full min-w-[860px] text-left text-sm">
+        <thead className="bg-[#f8f7f3] text-[11px] uppercase tracking-wider text-[#747971] dark:bg-[#1e261f]"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Client / devis</th><th className="px-4 py-3">Facture</th><th className="px-4 py-3">Mode / référence</th><th className="px-4 py-3 text-right">Montant</th><th className="px-4 py-3">Reçu</th><th className="px-4 py-3">Action</th></tr></thead>
         <tbody className="divide-y divide-[#efede7] dark:divide-[#262e27]">
-          {visible.map((payment) => <tr key={payment.id}>
+          {visible.map((payment) =>           <tr key={payment.id} tabIndex={0} role="button" aria-label={`Afficher les détails du paiement de ${payment.customer.name}, ${formatCurrency(payment.amount)}`} onClick={() => setSelectedPayment(payment)} onKeyDown={(event) => {
+            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              setSelectedPayment(payment);
+            }
+          }} className="cursor-pointer hover:bg-[#f8f7f3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#293b32] dark:hover:bg-[#1e261f]">
             <td className="px-4 py-3 text-xs">{formatPaymentDate(payment.paidAt)}</td>
             <td className="px-4 py-3">{payment.customer.name}<p className="mt-1 text-xs text-[#85877f]">{payment.quoteNumber}</p></td>
             <td className="px-4 py-3 text-xs">{payment.invoiceNumber || "Sans facture"}</td>
             <td className="px-4 py-3">{payment.method}{payment.reference && <p className="mt-1 text-xs text-[#85877f]">{payment.reference}</p>}</td>
             <td className="px-4 py-3 text-right font-semibold">{formatCurrency(payment.amount)}</td>
             <td className="px-4 py-3 text-xs">{payment.hasReceipt ? "Créé" : "À créer"}</td>
+            <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}>
+              {!payment.hasReceipt && canCreateReceipt
+                ? <button type="button" onClick={() => void createReceipt(payment)} className="min-h-9 whitespace-nowrap border border-[#c6d1c7] px-3 text-xs font-medium text-[#293b32] hover:bg-[#f1f6ef] dark:text-[#d4dfd5]">Créer le reçu</button>
+                : payment.hasReceipt ? <span className="text-xs text-[#73786f]">Reçu créé</span> : <span className="text-xs text-[#73786f]">—</span>}
+            </td>
           </tr>)}
-          {!visible.length && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-[#85877f]">{loading ? "Chargement…" : "Aucun paiement trouvé."}</td></tr>}
+          {!visible.length && <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-[#85877f]">{loading ? "Chargement…" : "Aucun paiement trouvé."}</td></tr>}
         </tbody>
       </table>
     </div>
+    <Dialog open={Boolean(selectedPayment)} onOpenChange={(open) => { if (!open) setSelectedPayment(null); }}>
+      <DialogContent className="max-w-lg border-[#e8e5de] bg-[#fbfaf7] dark:border-[#2b342c] dark:bg-[#171d18]">
+        <DialogHeader>
+          <DialogTitle>Détails du paiement</DialogTitle>
+          <DialogDescription>{selectedPayment?.customer.name} · devis {selectedPayment?.quoteNumber}</DialogDescription>
+        </DialogHeader>
+        {selectedPayment && <div className="space-y-2 text-sm">
+          <p><b>Date :</b> {formatPaymentDate(selectedPayment.paidAt)}</p>
+          <p><b>Montant :</b> {formatCurrency(selectedPayment.amount)}</p>
+          <p><b>Mode :</b> {selectedPayment.method}</p>
+          {selectedPayment.reference && <p><b>Référence :</b> {selectedPayment.reference}</p>}
+          <p><b>Facture :</b> {selectedPayment.invoiceNumber || "Sans facture"}</p>
+          <p><b>Reçu :</b> {selectedPayment.hasReceipt ? "Déjà créé" : "À créer"}</p>
+        </div>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => setSelectedPayment(null)} className="min-h-10 border px-4 text-sm">Fermer</button>
+          {selectedPayment && !selectedPayment.hasReceipt && canCreateReceipt && <button type="button" onClick={() => void createReceipt(selectedPayment)} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white">Créer le reçu</button>}
+        </div>
+      </DialogContent>
+    </Dialog>
   </>;
 }
 
