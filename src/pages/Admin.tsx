@@ -3097,7 +3097,7 @@ const commercialDocumentFields: Record<CommercialDocument["document_type"], Comm
   ],
   handover: [
     { key: "handoverDate", label: "Date de remise", kind: "date", required: true },
-    { key: "recipientName", label: "Nom du destinataire" },
+    { key: "recipientName", label: "Nom du destinataire", required: true },
     { key: "clientSignatory", label: "Nom du signataire client" },
     { key: "companySignatory", label: "Nom du signataire entreprise" },
   ],
@@ -3850,6 +3850,15 @@ function CommercialDocuments({ run }: {
   const amountPaidForQuote = (id: string | number) => payments
     .filter((payment) => payment.quoteId === Number(id))
     .reduce((total, payment) => total + Number(payment.amount || 0), 0);
+  const paymentReasonForQuote = (quote: Quote | undefined, amount: number | string) => {
+    if (!quote) return "";
+    const paidBefore = amountPaidForQuote(quote.id);
+    const remaining = Math.max(0, Number(quote.totals.total) - paidBefore);
+    const received = Number(amount) || 0;
+    if (received >= remaining && remaining > 0) return "Solde";
+    if (paidBefore > 0) return "Paiement intermédiaire";
+    return "Acompte";
+  };
   const reservationSummary = (drafts: ReservationDraft[]) => drafts.length
     ? drafts.map((draft) => [
       draft.description,
@@ -4342,6 +4351,11 @@ function CommercialDocuments({ run }: {
               const nextDetails = emptyCommercialDocumentDetails(next);
               if (selectedQuote) nextDetails.clientSignatory = selectedQuote.customer.name;
               if (next === "contract" && quoteId) nextDetails.depositAmount = amountPaidForQuote(quoteId);
+              if (next === "payment") {
+                nextDetails.reason = paymentEntryMode === "existing"
+                  ? (payments.find((payment) => String(payment.id) === paymentId)?.reason || "")
+                  : paymentReasonForQuote(selectedQuote, newPaymentAmount);
+              }
               setDetails(nextDetails);
               setPaymentId("");
               setPaymentEntryMode("existing");
@@ -4370,8 +4384,8 @@ function CommercialDocuments({ run }: {
           {type === "payment" && <section className="space-y-3 border border-[#e8e5de] bg-white p-4 dark:border-[#2b342c] dark:bg-[#1b221c]">
             <p className="text-sm font-semibold">Source du paiement</p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className="flex min-h-10 items-center gap-2 border px-3 text-sm"><input type="radio" name="payment-entry-mode" checked={paymentEntryMode === "existing"} onChange={() => { setPaymentEntryMode("existing"); setQuoteId(""); setPaymentId(""); }} />Choisir un paiement enregistré</label>
-              <label className="flex min-h-10 items-center gap-2 border px-3 text-sm"><input type="radio" name="payment-entry-mode" checked={paymentEntryMode === "new"} onChange={() => { setPaymentEntryMode("new"); setPaymentId(""); setQuoteId(""); }} />Enregistrer un nouveau paiement</label>
+              <label className="flex min-h-10 items-center gap-2 border px-3 text-sm"><input type="radio" name="payment-entry-mode" checked={paymentEntryMode === "existing"} onChange={() => { setPaymentEntryMode("existing"); setQuoteId(""); setPaymentId(""); setDetails((current) => ({ ...current, reason: "" })); }} />Choisir un paiement enregistré</label>
+              <label className="flex min-h-10 items-center gap-2 border px-3 text-sm"><input type="radio" name="payment-entry-mode" checked={paymentEntryMode === "new"} onChange={() => { setPaymentEntryMode("new"); setPaymentId(""); setQuoteId(""); setDetails((current) => ({ ...current, reason: paymentReasonForQuote(selectedQuote, newPaymentAmount) })); }} />Enregistrer un nouveau paiement</label>
             </div>
             {paymentEntryMode === "existing"
               ? <label className="block text-sm font-medium"><RequiredLabel>Paiement enregistré sans reçu</RequiredLabel>
@@ -4388,12 +4402,21 @@ function CommercialDocuments({ run }: {
               </label>
               : <div className="space-y-3">
                 <label className="block text-sm font-medium"><RequiredLabel>Devis accepté</RequiredLabel>
-                  <SearchableSelect value={quoteId} onChange={(event) => { setQuoteId(event.target.value); setPaymentId(""); }} searchPlaceholder="Rechercher un devis ou un client…" className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
+                  <SearchableSelect value={quoteId} onChange={(event) => {
+                    const nextId = event.target.value;
+                    setQuoteId(nextId);
+                    setPaymentId("");
+                    const quote = quotes.find((item) => String(item.id) === nextId);
+                    setDetails((current) => ({ ...current, reason: paymentReasonForQuote(quote, newPaymentAmount) }));
+                  }} searchPlaceholder="Rechercher un devis ou un client…" className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
                     <option value="">Choisir un devis accepté</option>{quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {quote.project.location} · {formatCurrency(quote.totals.total)}</option>)}
                   </SearchableSelect>
                 </label>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Montant reçu" type="number" value={newPaymentAmount} onChange={setNewPaymentAmount} required />
+                  <Field label="Montant reçu" type="number" value={newPaymentAmount} onChange={(value) => {
+                    setNewPaymentAmount(value);
+                    setDetails((current) => ({ ...current, reason: paymentReasonForQuote(selectedQuote, value) }));
+                  }} required />
                   <Field label="Mode de paiement" value={newPaymentMethod} onChange={setNewPaymentMethod} required />
                   <Field label="Référence" value={newPaymentReference} onChange={setNewPaymentReference} />
                   <Field label="Date du paiement" type="datetime-local" value={newPaymentDate} onChange={setNewPaymentDate} />
