@@ -201,7 +201,7 @@ type Invoice = {
   totals: { subtotal?: number; discount?: number; total: number };
   company?: { name: string; legalName?: string; description?: string; sector?: string; slogan?: string; address: string; city?: string; country?: string; phone: string; secondaryPhone?: string; email: string; website?: string; whatsapp?: string; rccm?: string; ninea?: string; otherId?: string; showLegalName?: boolean; showDescription?: boolean; showSector?: boolean; showSlogan?: boolean; showAddress?: boolean; showPhone?: boolean; showSecondaryPhone?: boolean; showEmail?: boolean; showWebsite?: boolean; showRccm?: boolean; showNinea?: boolean; showOtherId?: boolean; signature?: string; stamp?: string; manager?: string; managerRole?: string; showManager?: boolean };
   documentSettings?: { signaturePolicies?: SignaturePolicies };
-  payments?: Array<{ amount: number; method: string; reference?: string | null; paid_at: string; invoice_number?: string }>;
+  payments?: Array<{ amount: number; method: string; reference?: string | null; paid_at: string; invoice_number?: string; payment_type?: PaymentType }>;
   history?: Array<{ action: string; created_at: string }>;
   signatures?: DocumentSignature[];
   paid: number;
@@ -3833,8 +3833,8 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
 }) {
   const confirm = useConfirm();
   const [items, setItems] = useState<CommercialDocument[]>([]);
-  const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [payments, setPayments] = useState<Array<{ id: number; invoiceId: number | null; quoteId: number; invoiceNumber?: string; quoteNumber: string; customer: { name: string }; amount: number; method: string; reference?: string; paidAt: string; hasReceipt: boolean; reason: string }>>([]);
+  const [quotes, setQuotes] = useState<PaymentQuote[]>([]);
+  const [payments, setPayments] = useState<Array<{ id: number; invoiceId: number | null; quoteId: number; invoiceNumber?: string; quoteNumber: string; customer: { name: string }; amount: number; paymentType: PaymentType; method: string; reference?: string; paidAt: string; hasReceipt: boolean; reason: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -3853,7 +3853,7 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
   const [quoteId, setQuoteId] = useState("");
   const [paymentId, setPaymentId] = useState("");
   const [paymentEntryMode, setPaymentEntryMode] = useState<"existing" | "new">("existing");
-  const [newPaymentAmount, setNewPaymentAmount] = useState("");
+  const [newPaymentType, setNewPaymentType] = useState<InstallmentType>("deposit");
   const [newPaymentMethod, setNewPaymentMethod] = useState("Wave");
   const [newPaymentReference, setNewPaymentReference] = useState("");
   const [newPaymentDate, setNewPaymentDate] = useState("");
@@ -3895,7 +3895,7 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
   const refresh = useCallback(async () => {
     const [documents, options] = await Promise.all([
       api<CommercialDocument[]>(`/admin/commercial-documents?archived=${archiveView}`),
-      api<{ quotes: Quote[]; payments: typeof payments; companySignature?: string }>("/admin/commercial-documents/options"),
+      api<{ quotes: PaymentQuote[]; payments: typeof payments; companySignature?: string }>("/admin/commercial-documents/options"),
     ]);
     setItems(documents);
     setQuotes(options.quotes);
@@ -4002,19 +4002,15 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
     signed: items.filter((item) => item.status === "signed").length,
   };
   const selectedQuote = quotes.find((quote) => String(quote.id) === quoteId);
+  const newPaymentAmount = selectedQuote
+    ? calculateInstallmentAmount(selectedQuote.paymentTotal, newPaymentType, payments
+      .filter((payment) => payment.quoteId === selectedQuote.id)
+      .map((payment) => ({ amount: payment.amount, paymentType: payment.paymentType })))
+    : 0;
   const availablePayments = payments.filter((payment) => !payment.hasReceipt);
   const amountPaidForQuote = (id: string | number) => payments
     .filter((payment) => payment.quoteId === Number(id))
     .reduce((total, payment) => total + Number(payment.amount || 0), 0);
-  const paymentReasonForQuote = (quote: Quote | undefined, amount: number | string) => {
-    if (!quote) return "";
-    const paidBefore = amountPaidForQuote(quote.id);
-    const remaining = Math.max(0, Number(quote.totals.total) - paidBefore);
-    const received = Number(amount) || 0;
-    if (received >= remaining && remaining > 0) return "Solde";
-    if (paidBefore > 0) return "Paiement intermédiaire";
-    return "Acompte";
-  };
   const reservationSummary = (drafts: ReservationDraft[]) => drafts.length
     ? drafts.map((draft) => [
       draft.description,
@@ -4059,7 +4055,7 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
     setQuoteId("");
     setPaymentId("");
     setPaymentEntryMode("existing");
-    setNewPaymentAmount("");
+    setNewPaymentType("deposit");
     setNewPaymentMethod("Wave");
     setNewPaymentReference("");
     setNewPaymentDate("");
@@ -4078,7 +4074,7 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
   const canCreateDocument = Boolean(selectedQuote && validDetails &&
     (type !== "payment" || (paymentEntryMode === "existing"
       ? paymentId
-      : Number(newPaymentAmount) > 0 && newPaymentMethod.trim())) &&
+      : newPaymentAmount > 0 && newPaymentMethod.trim())) &&
     (type !== "reception" || (
       reservations.trim() &&
       receptionItems.length === (selectedQuote.items.length || 0) &&
@@ -4098,7 +4094,8 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
           paymentId: type === "payment" && paymentEntryMode === "existing" ? Number(paymentId) : undefined,
           newPayment: type === "payment" && paymentEntryMode === "new"
             ? {
-              amount: Number(newPaymentAmount),
+              amount: newPaymentAmount,
+              paymentType: newPaymentType,
               method: newPaymentMethod,
               reference: newPaymentReference,
               ...(newPaymentDate ? { paidAt: new Date(newPaymentDate).toISOString() } : {}),
@@ -4579,14 +4576,15 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
               if (selectedQuote) nextDetails.clientSignatory = selectedQuote.customer.name;
               if (next === "contract" && quoteId) nextDetails.depositAmount = amountPaidForQuote(quoteId);
               if (next === "payment") {
+                setNewPaymentType("deposit");
                 nextDetails.reason = paymentEntryMode === "existing"
                   ? (payments.find((payment) => String(payment.id) === paymentId)?.reason || "")
-                  : paymentReasonForQuote(selectedQuote, newPaymentAmount);
+                  : paymentTypeLabel("deposit");
               }
               setDetails(nextDetails);
               setPaymentId("");
               setPaymentEntryMode("existing");
-              setNewPaymentAmount("");
+              setNewPaymentType("deposit");
               setReceptionItems(next === "reception" ? emptyReceptionAssessments(selectedQuote) : []);
               setAffectedItems([]);
             }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">{Object.entries(commercialDocumentTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
@@ -4612,7 +4610,7 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
             <p className="text-sm font-semibold">Source du paiement</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="flex min-h-10 items-center gap-2 border px-3 text-sm"><input type="radio" name="payment-entry-mode" checked={paymentEntryMode === "existing"} onChange={() => { setPaymentEntryMode("existing"); setQuoteId(""); setPaymentId(""); setDetails((current) => ({ ...current, reason: "" })); }} />Choisir un paiement enregistré</label>
-              <label className="flex min-h-10 items-center gap-2 border px-3 text-sm"><input type="radio" name="payment-entry-mode" checked={paymentEntryMode === "new"} onChange={() => { setPaymentEntryMode("new"); setPaymentId(""); setQuoteId(""); setDetails((current) => ({ ...current, reason: paymentReasonForQuote(selectedQuote, newPaymentAmount) })); }} />Enregistrer un nouveau paiement</label>
+              <label className="flex min-h-10 items-center gap-2 border px-3 text-sm"><input type="radio" name="payment-entry-mode" checked={paymentEntryMode === "new"} onChange={() => { setPaymentEntryMode("new"); setPaymentId(""); setQuoteId(""); setDetails((current) => ({ ...current, reason: paymentTypeLabel(newPaymentType) })); }} />Enregistrer un nouveau paiement</label>
             </div>
             {paymentEntryMode === "existing"
               ? <label className="block text-sm font-medium"><RequiredLabel>Paiement enregistré sans reçu</RequiredLabel>
@@ -4634,21 +4632,30 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
                     setQuoteId(nextId);
                     setPaymentId("");
                     const quote = quotes.find((item) => String(item.id) === nextId);
-                    setDetails((current) => ({ ...current, reason: paymentReasonForQuote(quote, newPaymentAmount) }));
+                    setDetails((current) => ({ ...current, reason: quote ? paymentTypeLabel(newPaymentType) : "" }));
                   }} searchPlaceholder="Rechercher un devis ou un client…" className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
                     <option value="">Choisir un devis accepté</option>{quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.number} · {quote.customer.name} · {quote.project.location} · {formatCurrency(quote.totals.total)}</option>)}
                   </SearchableSelect>
                 </label>
+                <label className="block text-sm font-medium"><RequiredLabel>Type de versement</RequiredLabel>
+                  <SearchableSelect value={newPaymentType} onChange={(event) => {
+                    const nextType = event.target.value as InstallmentType;
+                    setNewPaymentType(nextType);
+                    setDetails((current) => ({ ...current, reason: paymentTypeLabel(nextType) }));
+                  }} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
+                    <option value="deposit">Acompte à la commande (70 %)</option>
+                    <option value="balance">Solde à la fin des travaux (30 %)</option>
+                  </SearchableSelect>
+                </label>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Montant reçu" type="number" value={newPaymentAmount} onChange={(value) => {
-                    setNewPaymentAmount(value);
-                    setDetails((current) => ({ ...current, reason: paymentReasonForQuote(selectedQuote, value) }));
-                  }} required />
+                  <label className="block text-sm font-medium text-[#49524c] dark:text-[#ccd3cb]"><RequiredLabel>Montant calculé</RequiredLabel>
+                    <input type="number" value={newPaymentAmount || ""} readOnly className="mt-1.5 w-full border border-[#dedbd3] bg-[#f8f7f3] px-3 py-2.5 text-sm text-[#29352f] dark:border-[#333d34] dark:bg-[#171d18] dark:text-[#e9ece6]" />
+                  </label>
                   <Field label="Mode de paiement" value={newPaymentMethod} onChange={setNewPaymentMethod} required />
                   <Field label="Référence" value={newPaymentReference} onChange={setNewPaymentReference} />
                   <Field label="Date du paiement" type="datetime-local" value={newPaymentDate} onChange={setNewPaymentDate} />
                 </div>
-                <p className="text-xs text-[#73786f]">Le paiement sera enregistré directement sur le devis; aucune facture ne sera créée.</p>
+                <p className="text-xs text-[#73786f]">Le montant est calculé automatiquement selon le versement choisi et les paiements déjà enregistrés. Le paiement sera enregistré sur le devis; aucune facture ne sera créée.</p>
               </div>}
           </section>}
           {selectedQuote && <div className="grid gap-3 border border-[#e8e5de] bg-white p-4 text-sm dark:border-[#2b342c] dark:bg-[#1b221c] sm:grid-cols-3">
@@ -4719,7 +4726,7 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
               {type === "reception" && <div><dt className="text-xs text-[#85877f]">Prestations évaluées</dt><dd className="mt-1 font-medium">{receptionItems.filter((item) => item.status !== "to_inspect").length} / {receptionItems.length}</dd></div>}
               {type === "reception" && <div><dt className="text-xs text-[#85877f]">Réserves</dt><dd className="mt-1 font-medium">{reservationDrafts.length ? `${reservationDrafts.length} ajoutée${reservationDrafts.length > 1 ? "s" : ""}` : "Aucune réserve"}</dd></div>}
               {type === "special_situation" && <div><dt className="text-xs text-[#85877f]">Lignes sélectionnées</dt><dd className="mt-1 font-medium">{affectedItems.length}</dd></div>}
-              {type === "payment" && <div><dt className="text-xs text-[#85877f]">Paiement source</dt><dd className="mt-1 font-medium">{paymentEntryMode === "new" ? (Number(newPaymentAmount) > 0 ? formatCurrency(Number(newPaymentAmount)) : "—") : payments.find((payment) => String(payment.id) === paymentId)?.amount ? formatCurrency(payments.find((payment) => String(payment.id) === paymentId)!.amount) : "—"}</dd></div>}
+              {type === "payment" && <div><dt className="text-xs text-[#85877f]">Paiement source</dt><dd className="mt-1 font-medium">{paymentEntryMode === "new" ? (newPaymentAmount > 0 ? `${paymentTypeLabel(newPaymentType)} · ${formatCurrency(newPaymentAmount)}` : "—") : payments.find((payment) => String(payment.id) === paymentId)?.amount ? `${payments.find((payment) => String(payment.id) === paymentId)?.reason} · ${formatCurrency(payments.find((payment) => String(payment.id) === paymentId)!.amount)}` : "—"}</dd></div>}
               {type === "contract" && <div><dt className="text-xs text-[#85877f]">Acompte / solde</dt><dd className="mt-1 font-medium">{formatCurrency(Number(details.depositAmount || 0))} / {formatCurrency(Math.max(0, (selectedQuote?.totals.total || 0) - Number(details.depositAmount || 0)))}</dd></div>}
             </dl>
           </div>
@@ -4942,6 +4949,7 @@ type PaymentRecord = {
   invoiceNumber?: string | null;
   customer: { name: string };
   amount: number;
+  paymentType: PaymentType;
   method: string;
   reference?: string | null;
   paidAt: string;
@@ -4953,6 +4961,26 @@ type PaymentQuote = Quote & {
   paid: number;
   paymentBlocked: boolean;
 };
+type PaymentType = "deposit" | "balance" | "other";
+type InstallmentType = Exclude<PaymentType, "other">;
+function paymentTypeLabel(paymentType: PaymentType | InstallmentType) {
+  if (paymentType === "deposit") return "Acompte à la commande (70 %)";
+  if (paymentType === "balance") return "Solde à la fin des travaux (30 %)";
+  return "Règlement";
+}
+function calculateInstallmentAmount(
+  total: number,
+  paymentType: InstallmentType,
+  ledger: Array<{ amount: number; paymentType?: PaymentType }>,
+) {
+  const depositTarget = Math.round(total * 0.7);
+  const target = paymentType === "deposit" ? depositTarget : total - depositTarget;
+  const paidForType = ledger
+    .filter((payment) => payment.paymentType === paymentType)
+    .reduce((sum, payment) => sum + payment.amount, 0);
+  const paidTotal = ledger.reduce((sum, payment) => sum + payment.amount, 0);
+  return Math.min(Math.max(0, target - paidForType), Math.max(0, total - paidTotal));
+}
 
 function Payments({
   run,
@@ -4970,7 +4998,7 @@ function Payments({
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [quoteId, setQuoteId] = useState("");
-  const [amount, setAmount] = useState("");
+  const [paymentType, setPaymentType] = useState<InstallmentType>("deposit");
   const [method, setMethod] = useState("Wave");
   const [reference, setReference] = useState("");
   const [paidAt, setPaidAt] = useState("");
@@ -4993,6 +5021,11 @@ function Payments({
   const remaining = selectedQuote
     ? Math.max(0, selectedQuote.paymentTotal - selectedQuote.paid)
     : 0;
+  const amount = selectedQuote
+    ? calculateInstallmentAmount(selectedQuote.paymentTotal, paymentType, payments
+      .filter((payment) => payment.quoteId === selectedQuote.id)
+      .map((payment) => ({ amount: payment.amount, paymentType: payment.paymentType })))
+    : 0;
   const visible = payments.filter((payment) =>
     `${payment.quoteNumber} ${payment.invoiceNumber || ""} ${payment.customer.name} ${payment.method} ${payment.reference || ""}`
       .toLowerCase()
@@ -5000,20 +5033,21 @@ function Payments({
   );
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedQuote || Number(amount) <= 0 || Number(amount) > remaining || !method.trim()) return;
+    if (!selectedQuote || amount <= 0 || amount > remaining || !method.trim()) return;
     await run(async () => {
       await api("/admin/payments", {
         method: "POST",
         body: JSON.stringify({
           quoteId: selectedQuote.id,
-          amount: Number(amount),
+          amount,
+          paymentType,
           method,
           reference,
           ...(paidAt ? { paidAt: new Date(paidAt).toISOString() } : {}),
         }),
       });
       setQuoteId("");
-      setAmount("");
+      setPaymentType("deposit");
       setMethod("Wave");
       setReference("");
       setPaidAt("");
@@ -5023,7 +5057,7 @@ function Payments({
   };
   const openPaymentForm = () => {
     setQuoteId("");
-    setAmount("");
+    setPaymentType("deposit");
     setMethod("Wave");
     setReference("");
     setPaidAt("");
@@ -5067,17 +5101,23 @@ function Payments({
             </SearchableSelect>
           </label>
           {!payableQuotes.length && <p role="status" className="text-xs text-[#73786f]">Aucun devis accepté avec un solde à régler.</p>}
+          <label className="block text-sm font-medium"><RequiredLabel>Type de versement</RequiredLabel>
+            <SearchableSelect value={paymentType} onChange={(event) => setPaymentType(event.target.value as InstallmentType)} className="mt-1.5 min-h-11 w-full border border-[#dedbd3] bg-white px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#1b221c]">
+              <option value="deposit">Acompte à la commande (70 %)</option>
+              <option value="balance">Solde à la fin des travaux (30 %)</option>
+            </SearchableSelect>
+          </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Montant reçu" type="number" value={amount} onChange={setAmount} required />
+            <label className="block text-sm font-medium"><RequiredLabel>Montant calculé</RequiredLabel><input type="number" value={amount || ""} readOnly className="mt-1.5 w-full border border-[#dedbd3] bg-[#f8f7f3] px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#171d18]" /></label>
             <Field label="Mode de paiement" value={method} onChange={setMethod} required />
             <Field label="Référence" value={reference} onChange={setReference} />
             <Field label="Date du paiement" type="datetime-local" value={paidAt} onChange={setPaidAt} />
           </div>
           {selectedQuote && <p className="text-xs text-[#73786f]">Solde restant du devis {selectedQuote.number} : <strong>{formatCurrency(remaining)}</strong></p>}
-          {selectedQuote && Number(amount) > remaining && <p role="alert" className="text-xs text-red-700">Le montant dépasse le solde restant du devis.</p>}
+          {selectedQuote && amount === 0 && <p role="status" className="text-xs text-[#73786f]">Le versement sélectionné a déjà été enregistré ou aucun montant ne reste à payer.</p>}
           <div className="flex justify-end gap-2 border-t border-[#e8e5de] pt-3 dark:border-[#2b342c]">
             <button type="button" onClick={() => setCreatePaymentOpen(false)} className="min-h-10 border border-[#dedbd3] px-4 text-sm dark:border-[#333d34]">Annuler</button>
-            <button type="submit" disabled={!selectedQuote || Number(amount) <= 0 || Number(amount) > remaining || !method.trim()} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Enregistrer le paiement</button>
+            <button type="submit" disabled={!selectedQuote || amount <= 0 || amount > remaining || !method.trim()} className="min-h-10 bg-[#293b32] px-4 text-sm font-semibold text-white disabled:opacity-50">Enregistrer le paiement</button>
           </div>
         </form>
       </DialogContent>
@@ -5099,7 +5139,7 @@ function Payments({
             <td className="px-4 py-3 text-xs">{formatPaymentDate(payment.paidAt)}</td>
             <td className="px-4 py-3">{payment.customer.name}<p className="mt-1 text-xs text-[#85877f]">{payment.quoteNumber}</p></td>
             <td className="px-4 py-3 text-xs">{payment.invoiceNumber || "Sans facture"}</td>
-            <td className="px-4 py-3">{payment.method}{payment.reference && <p className="mt-1 text-xs text-[#85877f]">{payment.reference}</p>}</td>
+            <td className="px-4 py-3">{payment.method}<p className="mt-1 text-xs text-[#85877f]">{paymentTypeLabel(payment.paymentType)}</p>{payment.reference && <p className="mt-1 text-xs text-[#85877f]">{payment.reference}</p>}</td>
             <td className="px-4 py-3 text-right font-semibold">{formatCurrency(payment.amount)}</td>
             <td className="px-4 py-3 text-xs">{payment.hasReceipt ? "Créé" : "À créer"}</td>
             <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}>
@@ -5121,6 +5161,7 @@ function Payments({
         {selectedPayment && <div className="space-y-2 text-sm">
           <p><b>Date :</b> {formatPaymentDate(selectedPayment.paidAt)}</p>
           <p><b>Montant :</b> {formatCurrency(selectedPayment.amount)}</p>
+          <p><b>Type :</b> {paymentTypeLabel(selectedPayment.paymentType)}</p>
           <p><b>Mode :</b> {selectedPayment.method}</p>
           {selectedPayment.reference && <p><b>Référence :</b> {selectedPayment.reference}</p>}
           <p><b>Facture :</b> {selectedPayment.invoiceNumber || "Sans facture"}</p>
@@ -5165,7 +5206,7 @@ function Invoices({
   const [selectedQuoteId, setSelectedQuoteId] = useState("");
   const [loadingAcceptedQuotes, setLoadingAcceptedQuotes] = useState(false);
   const [confirmEmission, setConfirmEmission] = useState(false);
-  const [amount, setAmount] = useState("");
+  const [paymentType, setPaymentType] = useState<InstallmentType>("deposit");
   const [method, setMethod] = useState("Wave");
   const [reference, setReference] = useState("");
   const [correctionFor, setCorrectionFor] = useState<Invoice | null>(null);
@@ -5220,19 +5261,25 @@ function Invoices({
       .includes(query.toLowerCase()),
   );
   const shownInvoices = visible.slice(0, limit);
+  const paymentAmount = paymentFor
+    ? calculateInstallmentAmount(paymentFor.totals.total, paymentType, (paymentFor.payments || []).map((payment) => ({
+      amount: payment.amount,
+      paymentType: payment.payment_type,
+    })))
+    : 0;
   const savePayment = async (event: FormEvent) => {
     event.preventDefault();
-    if (!paymentFor) return;
+    if (!paymentFor || paymentAmount <= 0) return;
     await run(async () => {
       await api(`/admin/invoices/${paymentFor.id}/payments`, {
         method: "POST",
-        body: JSON.stringify({ amount: Number(amount), method, reference }),
+        body: JSON.stringify({ amount: paymentAmount, paymentType, method, reference }),
       });
       if (selectedInvoice?.id === paymentFor.id) {
         setSelectedInvoice(await api<Invoice>(`/admin/invoices/${paymentFor.id}`));
       }
       setPaymentFor(null);
-      setAmount("");
+      setPaymentType("deposit");
       await refresh();
     }, "Paiement enregistré.");
   };
@@ -5509,7 +5556,7 @@ function Invoices({
                             disabled={(document.kind === "quote" && !canViewQuotes) || (document.kind === "commercial" && !canOpenCommercialDocuments)}
                             onClick={() => {
                               setPaymentFor(invoice);
-                              setAmount(String(invoice.remaining));
+                              setPaymentType("deposit");
                             }}
                             className="bg-[#293b32] dark:bg-[#2f4438] px-2.5 py-2 text-xs text-white"
                           >
@@ -5564,13 +5611,22 @@ function Invoices({
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 px-6 pb-6 pt-5">
-                <Field
-                  label="Montant (FCFA)"
-                  type="number"
-                  value={amount}
-                  onChange={setAmount}
-                  required
-                />
+                <label className="block text-sm font-medium text-[#49524c] dark:text-[#ccd3cb]">
+                  <RequiredLabel>Type de versement</RequiredLabel>
+                  <SearchableSelect
+                    value={paymentType}
+                    onChange={(event) => setPaymentType(event.target.value as InstallmentType)}
+                    className="mt-1.5 w-full border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 py-2.5 text-sm"
+                  >
+                    <option value="deposit">Acompte à la commande (70 %)</option>
+                    <option value="balance">Solde à la fin des travaux (30 %)</option>
+                  </SearchableSelect>
+                </label>
+                <label className="block text-sm font-medium text-[#49524c] dark:text-[#ccd3cb]">
+                  <RequiredLabel>Montant calculé (FCFA)</RequiredLabel>
+                  <input type="number" value={paymentAmount || ""} readOnly className="mt-1.5 w-full border border-[#dedbd3] bg-[#f8f7f3] px-3 py-2.5 text-sm dark:border-[#333d34] dark:bg-[#171d18]" />
+                </label>
+                {paymentAmount === 0 && <p role="status" className="text-xs text-[#73786f]">Le versement sélectionné a déjà été enregistré ou aucun montant ne reste à payer.</p>}
                 <label className="block text-sm font-medium text-[#49524c] dark:text-[#ccd3cb]">
                   Mode de paiement
                   <SearchableSelect
@@ -5622,7 +5678,7 @@ function Invoices({
               <section className="border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">ENTREPRISE</h3><p className="mt-2 text-sm font-semibold">{selectedInvoice.company?.name || "Khalil Déco Plâtre"}</p><p className="mt-1 whitespace-pre-line text-xs leading-5 text-[#687068] dark:text-[#b3bcb2]">{companyDocumentDetails(selectedInvoice.company || {}).join("\n")}</p></section>
             </div>
             <section className="mx-5 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] sm:mx-7"><div className="border-b border-[#efede7] dark:border-[#262e27] px-4 py-3"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">PRESTATIONS</h3></div><div className="divide-y divide-[#efede7] dark:divide-[#262e27]">{(selectedInvoice.items || []).map((item, index) => <div key={item.key || `${item.label}-${index}`} className="flex flex-wrap justify-between gap-3 px-4 py-3 text-xs"><span>{item.label} · {item.quantity} {item.unit} × {formatCurrency(item.unitPrice)}</span><span className="font-semibold">{formatCurrency(item.amount)}</span></div>)}</div><div className="space-y-1 border-t border-[#efede7] dark:border-[#262e27] px-4 py-3 text-xs"><div className="flex justify-between"><span>Sous-total</span><span>{formatCurrency(selectedInvoice.totals.subtotal || selectedInvoice.totals.total)}</span></div>{Boolean(selectedInvoice.totals.discount) && <div className="flex justify-between"><span>Remise</span><span>- {formatCurrency(selectedInvoice.totals.discount || 0)}</span></div>}<div className="flex justify-between text-sm font-semibold"><span>Total</span><span>{formatCurrency(selectedInvoice.totals.total)}</span></div><div className="flex justify-between"><span>Payé</span><span>{formatCurrency(selectedInvoice.paid)}</span></div><div className="flex justify-between font-semibold"><span>Reste à payer</span><span>{formatCurrency(selectedInvoice.remaining)}</span></div></div></section>
-            {selectedInvoice.payments?.length ? <section className="mx-5 mt-5 sm:mx-7"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">PAIEMENTS</h3><div className="mt-2 divide-y divide-[#e8e5de] dark:divide-[#2b342c]">{selectedInvoice.payments.map((payment, index) => <p key={`${payment.paid_at}-${index}`} className="py-2 text-xs">{new Date(payment.paid_at).toLocaleDateString("fr-FR")} · {payment.method}{payment.invoice_number ? ` · Facture ${payment.invoice_number}` : ""}{payment.reference ? ` · ${payment.reference}` : ""} · {formatCurrency(payment.amount)}</p>)}</div></section> : null}
+            {selectedInvoice.payments?.length ? <section className="mx-5 mt-5 sm:mx-7"><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">PAIEMENTS</h3><div className="mt-2 divide-y divide-[#e8e5de] dark:divide-[#2b342c]">{selectedInvoice.payments.map((payment, index) => <p key={`${payment.paid_at}-${index}`} className="py-2 text-xs">{new Date(payment.paid_at).toLocaleDateString("fr-FR")} · {payment.method} · {paymentTypeLabel(payment.payment_type || "other")}{payment.invoice_number ? ` · Facture ${payment.invoice_number}` : ""}{payment.reference ? ` · ${payment.reference}` : ""} · {formatCurrency(payment.amount)}</p>)}</div></section> : null}
             <DocumentSignatureControls
               kind="invoice"
               documentId={selectedInvoice.id}
@@ -5636,7 +5692,7 @@ function Invoices({
               run={run}
               onUpdated={async () => { setSelectedInvoice(await api<Invoice>(`/admin/invoices/${selectedInvoice.id}`)); await refresh(); }}
             />
-            <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18] px-5 py-4 sm:px-7"><button type="button" onClick={() => void refreshSelectedInvoice()} disabled={invoiceDetailLoading} aria-label="Actualiser la facture" title="Actualiser la facture" className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs disabled:opacity-50"><RefreshCw size={14} className={invoiceDetailLoading ? "animate-spin" : ""} />Actualiser</button><button onClick={() => previewInvoicePdf(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Eye size={14} />Aperçu PDF</button><button onClick={() => printInvoice(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Printer size={14} />Imprimer</button><button onClick={() => download(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Download size={14} />PDF</button>{selectedInvoice.status !== "Annulée" && selectedInvoice.status !== "Rectifiée" && <button type="button" onClick={() => void shareInvoice(selectedInvoice)} disabled={Boolean(sharing)} className="inline-flex min-h-10 items-center gap-2 border border-[#d9e4d7] dark:border-[#31503a] bg-[#f1f6ef] dark:bg-[#1f2c22] px-3 text-xs text-[#304737] dark:text-[#cfe0d2] disabled:cursor-not-allowed disabled:opacity-60">{sharing === selectedInvoice.number ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}{sharing === selectedInvoice.number ? "Génération du PDF…" : "Partager"}</button>}{selectedInvoice.remaining > 0 && !["Annulée", "Rectifiée"].includes(selectedInvoice.status) && <button onClick={() => { setPaymentFor(selectedInvoice); setAmount(String(selectedInvoice.remaining)); }} className="ml-auto min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-3 text-xs font-semibold text-white">Enregistrer un paiement</button>}{!selectedInvoice.correctedByNumber && !["Annulée", "Rectifiée"].includes(selectedInvoice.status) && <button type="button" onClick={() => beginCorrection(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#d9e4d7] dark:border-[#31503a] bg-[#f1f6ef] dark:bg-[#1f2c22] px-3 text-xs font-medium text-[#304737] dark:text-[#cfe0d2]">Rectifier la facture</button>}{canDelete && <button type="button" onClick={() => void deleteInvoice(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#ead6d1] dark:border-[#4a332f] px-3 text-xs font-medium text-[#8a4d43] dark:text-[#e08b7d]"><Trash2 size={14} />Supprimer</button>}</div>
+            <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-[#e8e5de] dark:border-[#2b342c] bg-[#fbfaf7] dark:bg-[#171d18] px-5 py-4 sm:px-7"><button type="button" onClick={() => void refreshSelectedInvoice()} disabled={invoiceDetailLoading} aria-label="Actualiser la facture" title="Actualiser la facture" className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs disabled:opacity-50"><RefreshCw size={14} className={invoiceDetailLoading ? "animate-spin" : ""} />Actualiser</button><button onClick={() => previewInvoicePdf(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Eye size={14} />Aperçu PDF</button><button onClick={() => printInvoice(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Printer size={14} />Imprimer</button><button onClick={() => download(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#dedbd3] dark:border-[#333d34] bg-white dark:bg-[#1b221c] px-3 text-xs"><Download size={14} />PDF</button>{selectedInvoice.status !== "Annulée" && selectedInvoice.status !== "Rectifiée" && <button type="button" onClick={() => void shareInvoice(selectedInvoice)} disabled={Boolean(sharing)} className="inline-flex min-h-10 items-center gap-2 border border-[#d9e4d7] dark:border-[#31503a] bg-[#f1f6ef] dark:bg-[#1f2c22] px-3 text-xs text-[#304737] dark:text-[#cfe0d2] disabled:cursor-not-allowed disabled:opacity-60">{sharing === selectedInvoice.number ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}{sharing === selectedInvoice.number ? "Génération du PDF…" : "Partager"}</button>}{selectedInvoice.remaining > 0 && !["Annulée", "Rectifiée"].includes(selectedInvoice.status) && <button onClick={() => { setPaymentFor(selectedInvoice); setPaymentType("deposit"); }} className="ml-auto min-h-10 bg-[#293b32] dark:bg-[#2f4438] px-3 text-xs font-semibold text-white">Enregistrer un paiement</button>}{!selectedInvoice.correctedByNumber && !["Annulée", "Rectifiée"].includes(selectedInvoice.status) && <button type="button" onClick={() => beginCorrection(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#d9e4d7] dark:border-[#31503a] bg-[#f1f6ef] dark:bg-[#1f2c22] px-3 text-xs font-medium text-[#304737] dark:text-[#cfe0d2]">Rectifier la facture</button>}{canDelete && <button type="button" onClick={() => void deleteInvoice(selectedInvoice)} className="inline-flex min-h-10 items-center gap-2 border border-[#ead6d1] dark:border-[#4a332f] px-3 text-xs font-medium text-[#8a4d43] dark:text-[#e08b7d]"><Trash2 size={14} />Supprimer</button>}</div>
           </>}
         </DialogContent>
       </Dialog>
