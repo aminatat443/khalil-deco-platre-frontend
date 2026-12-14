@@ -3166,6 +3166,7 @@ type CommercialDocument = {
     affectedItems?: string[];
     documentSettings?: { signaturePolicies?: SignaturePolicies };
   };
+  signaturePolicy?: { client: SignatureRequirement; company: SignatureRequirement };
   parent_document_id?: number | null;
   amendment_reason?: string;
   printed_at?: string | null;
@@ -3714,6 +3715,8 @@ function DocumentSignatureControls({
     (kind === "invoice" || item.quote_version === clientVersion));
   const companyRecordId = companyRecord?.id;
   const clientRecordId = clientRecord?.id;
+  const showCompanySignature = ["required", "recommended"].includes(signaturePolicy.company) || Boolean(companyRecord);
+  const showClientSignature = ["required", "recommended"].includes(signaturePolicy.client) || Boolean(clientRecord);
 
   useEffect(() => {
     let disposed = false;
@@ -3773,10 +3776,12 @@ function DocumentSignatureControls({
       .catch(() => toast.error("Copie impossible. Sélectionnez le lien pour le copier."));
   };
 
+  if (!showCompanySignature && !showClientSignature) return null;
+
   return <section className="mx-5 min-w-0 space-y-4 border border-[#e8e5de] dark:border-[#2b342c] bg-white dark:bg-[#1b221c] p-4 sm:mx-7">
     <div><h3 className="text-xs font-semibold tracking-wide text-[#a97850] dark:text-[#dcb487]">SIGNATURES DU DOCUMENT</h3><p className="mt-1 text-xs text-[#73786f] dark:text-[#aab3a8]">{kind === "invoice" ? "La réception de la facture se signe sur papier; aucun lien de signature client n’est proposé." : "Par défaut, le document est prévu pour une signature sur papier, sans consignation dans l’application. Vous pouvez choisir une signature dans l’application ou un lien en ligne."}</p></div>
     <div className="grid gap-4">
-      {signaturePolicy.company !== "none" || companyRecord ? <div className="min-w-0 space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
+      {showCompanySignature ? <div className="min-w-0 space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">Signature de l’entreprise</p>
         {companyImage
           ? <img src={companyImage} alt="Signature enregistrée de l’entreprise" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />
@@ -3794,7 +3799,7 @@ function DocumentSignatureControls({
         </>}
         {locked && <p className="text-xs text-[#73786f]">La version signée est verrouillée.</p>}
       </div> : null}
-      {signaturePolicy.client !== "none" || clientRecord ? <div className="min-w-0 space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
+      {showClientSignature ? <div className="min-w-0 space-y-2 border border-[#efede7] dark:border-[#262e27] p-3">
         <p className="text-xs font-semibold">{kind === "quote" ? "Acceptation du devis par le client" : "Accusé de réception de la facture"}</p>
         {clientRecord
           ? <div className="space-y-2 text-xs"><p>{clientRecord.signature_method === "outside_app" ? "Signé hors application par" : "Signé par"} <strong>{clientRecord.signer_name}</strong>{clientRecord.signature_method === "outside_app" ? `${clientRecord.signed_at ? ` · date déclarée le ${new Date(clientRecord.signed_at).toLocaleString("fr-FR")}` : ""} · consigné le ${new Date(clientRecord.recorded_at).toLocaleString("fr-FR")}` : ` · ${new Date(clientRecord.signed_at || clientRecord.recorded_at).toLocaleString("fr-FR")}`}</p>{clientImage && <img src={clientImage} alt="Signature enregistrée du client" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />}{kind === "invoice" && <p className="text-[#73786f]">La signature confirme la réception et ne modifie pas le paiement.</p>}</div>
@@ -4157,6 +4162,35 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
       window.clearInterval(timer);
     };
   }, [selectedDocumentId, selectedDocumentArchived, selectedHasClientLinkSignature]);
+  useEffect(() => {
+    if (!selectedDocumentId || selectedDocumentArchived) return;
+    let disposed = false;
+    let errorShown = false;
+    const timer = window.setInterval(() => {
+      void api<CommercialDocument>(`/admin/commercial-documents/${selectedDocumentId}`)
+        .then((latest) => {
+          if (disposed || !latest.signaturePolicy) return;
+          setSelected((current) => current?.id === selectedDocumentId &&
+            (current.signaturePolicy?.client !== latest.signaturePolicy?.client ||
+              current.signaturePolicy?.company !== latest.signaturePolicy?.company)
+            ? { ...current, signaturePolicy: latest.signaturePolicy }
+            : current);
+          setItems((current) => current.map((item) => item.id === selectedDocumentId
+            ? { ...item, signaturePolicy: latest.signaturePolicy }
+            : item));
+        })
+        .catch((reason: unknown) => {
+          if (!disposed && !errorShown) {
+            errorShown = true;
+            toast.error(reason instanceof Error ? reason.message : "Impossible d’actualiser les paramètres de signature.");
+          }
+        });
+    }, 10000);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [selectedDocumentId, selectedDocumentArchived]);
   const openDocument = (item: CommercialDocument) => {
     setEditingDraft(false);
     void api<CommercialDocument>(`/admin/commercial-documents/${item.id}`)
@@ -4459,7 +4493,7 @@ function CommercialDocuments({ run, initialDocumentId, clearInitialDocument }: {
           hasUnassessedReceptionItems(selected) && "indiquez l’état de chaque prestation (elles sont encore « À contrôler »)",
         ].filter(Boolean).join(" et ")}.
       </p>}
-    {signingLink && <button onClick={() => void copyClientSigningLink()} className="min-h-10 border px-3 text-xs">Copier le lien client</button>}
+    {signingLink && selectedSignaturePolicy?.client === "required" && <button onClick={() => void copyClientSigningLink()} className="min-h-10 border px-3 text-xs">Copier le lien client</button>}
   </div>;
 
   return <>
@@ -5660,6 +5694,7 @@ const defaultSignaturePolicies: SignaturePolicies = {
   refusal: { client: "recommended", company: "recommended" },
 };
 function signaturePolicyForDocument(document: CommercialDocument) {
+  if (document.signaturePolicy) return document.signaturePolicy;
   const configured = document.snapshot?.documentSettings?.signaturePolicies?.[document.document_type];
   return { ...defaultSignaturePolicies[document.document_type], ...(configured || {}) };
 }

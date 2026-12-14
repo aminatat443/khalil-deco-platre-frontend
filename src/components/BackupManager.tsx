@@ -87,23 +87,31 @@ export default function BackupManager({
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [items, setItems] = useState<BackupItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [restoreDatabaseUrl, setRestoreDatabaseUrl] = useState("");
   const [testEmail, setTestEmail] = useState("aminatat1443@gmail.com");
   const confirm = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const payload = await api<{ status: BackupStatus; items: BackupItem[] }>("/admin/backups");
       setStatus(payload.status);
       setItems(payload.items);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Impossible de charger les sauvegardes.";
+      setLoadError(message);
+      throw error;
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load().catch(() => toast.error("Sauvegardes illisibles pour le moment."));
+    void load().catch((error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Impossible de charger les sauvegardes."),
+    );
   }, [load]);
 
   const download = async (item: BackupItem, file: "dump" | "manifest" | "sql") => {
@@ -251,6 +259,15 @@ export default function BackupManager({
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border border-[#ead6d1] bg-[#fbf3f1] p-4 text-sm text-[#8a4d43] dark:border-[#4a332f] dark:bg-[#2a1d1b] dark:text-[#e08b7d]">
+          <span>Chargement des sauvegardes impossible : {loadError}</span>
+          <button type="button" onClick={() => void load().catch(() => undefined)} disabled={loading} className={quietButtonClass}>
+            <RefreshCw className="h-4 w-4" /> Réessayer
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <p className="flex items-center gap-2 py-10 text-sm text-[#85877f] dark:text-[#96a094]">
