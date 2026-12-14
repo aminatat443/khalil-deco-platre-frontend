@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import { api } from "@/lib/api";
 
 type PublicContractData = {
-  documentType: "contract" | "payment" | "reception" | "handover" | "special_situation";
+  documentType: "contract" | "payment" | "reception" | "handover" | "special_situation" | "refusal";
   number: string;
   clientName: string;
   companyName: string;
@@ -20,6 +20,7 @@ const documentTypeLabels: Record<PublicContractData["documentType"], string> = {
   reception: "procès-verbal de réception",
   handover: "document de remise",
   special_situation: "document de situation particulière",
+  refusal: "décharge de refus",
 };
 
 export default function PublicContractSignature() {
@@ -27,6 +28,7 @@ export default function PublicContractSignature() {
   const endpoint = `/public/contracts/signatures/${encodeURIComponent(token)}`;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
+  const pdfUrlRef = useRef("");
   const [data, setData] = useState<PublicContractData | null>(null);
   const [pdfUrl, setPdfUrl] = useState("");
   const [hasInk, setHasInk] = useState(false);
@@ -47,6 +49,7 @@ export default function PublicContractSignature() {
         URL.revokeObjectURL(objectUrl);
         return;
       }
+      pdfUrlRef.current = objectUrl;
       setData(contract);
       setPdfUrl(objectUrl);
     }).catch((reason: unknown) => {
@@ -56,7 +59,10 @@ export default function PublicContractSignature() {
     });
     return () => {
       disposed = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (pdfUrlRef.current) {
+        URL.revokeObjectURL(pdfUrlRef.current);
+        pdfUrlRef.current = "";
+      }
     };
   }, [endpoint]);
 
@@ -118,6 +124,15 @@ export default function PublicContractSignature() {
       });
       setNotice(result.message);
       setHasInk(false);
+      try {
+        const signedPdf = await api<Blob>(`${endpoint}/pdf`);
+        const nextUrl = URL.createObjectURL(signedPdf);
+        if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
+        pdfUrlRef.current = nextUrl;
+        setPdfUrl(nextUrl);
+      } catch (reason) {
+        setError(reason instanceof Error ? `Signature enregistrée, mais l’aperçu signé est indisponible : ${reason.message}` : "Signature enregistrée, mais l’aperçu signé est indisponible.");
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "La signature n’a pas pu être enregistrée.");
     } finally {
@@ -170,7 +185,10 @@ export default function PublicContractSignature() {
             </button>
           </div>
         </section>}
-        {notice && <div role="status" className="flex items-start gap-2 border border-[#c6d1c7] bg-[#eef4ed] p-4 text-sm text-[#293b32] dark:border-[#3a5140] dark:bg-[#1b2a1e] dark:text-[#d4e4d5]"><Check size={18} className="mt-0.5 shrink-0" />{notice}</div>}
+        {notice && <div role="status" className="flex flex-wrap items-center justify-between gap-3 border border-[#c6d1c7] bg-[#eef4ed] p-4 text-sm text-[#293b32] dark:border-[#3a5140] dark:bg-[#1b2a1e] dark:text-[#d4e4d5]">
+          <span className="flex items-start gap-2"><Check size={18} className="mt-0.5 shrink-0" /><span>{notice} Le document signé a été actualisé.</span></span>
+          {pdfUrl && <a href={pdfUrl} download={`${data.number}.pdf`} className="inline-flex min-h-10 items-center border border-[#aebfae] px-3 text-xs font-semibold hover:bg-white dark:border-[#3a5140] dark:hover:bg-[#223225]">Télécharger le document signé</a>}
+        </div>}
       </>}
     </div>
   </main>;
