@@ -3785,7 +3785,7 @@ function DocumentSignatureControls({
         <p className="text-xs font-semibold">Signature de l’entreprise</p>
         {companyImage
           ? <img src={companyImage} alt="Signature enregistrée de l’entreprise" className="h-16 max-w-56 border border-[#e8e5de] bg-white p-1 object-contain" />
-          : <p className="text-xs text-[#73786f]">{companyRecord?.signature_method === "outside_app" ? `Signature hors application${companyRecord.signed_at ? ` datée du ${new Date(companyRecord.signed_at).toLocaleString("fr-FR")}` : ""}, consignée le ${new Date(companyRecord.recorded_at).toLocaleString("fr-FR")}. Aucune image n’est stockée.` : "Aucune signature configurée."}</p>}
+          : <p className="text-xs text-[#73786f]">{companyRecord?.signature_method === "outside_app" ? `Signature hors application${companyRecord.signed_at ? ` datée du ${new Date(companyRecord.signed_at).toLocaleString("fr-FR")}` : ""}, consignée le ${new Date(companyRecord.recorded_at).toLocaleString("fr-FR")}. Aucune image n’est stockée.` : "Aucune signature enregistrée pour ce document."}</p>}
         {companyRecord && canManage && !locked && <button type="button" onClick={() => void restoreConfiguredSignature()} className="min-h-9 border px-3 text-xs">Utiliser la signature configurée</button>}
         {canManage && !locked && !companyRecord && <>
           <fieldset className="grid gap-2 border-t border-[#efede7] pt-2 sm:grid-cols-2">
